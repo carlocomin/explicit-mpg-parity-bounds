@@ -1,0 +1,105 @@
+\section{Preliminaries}
+\label{sec:preliminaries}
+
+\subsection*{Notation and cost model}
+
+For vectors $x,y\in\mathbb R^I$ indexed by a finite nonempty set $I$, write
+\[
+  \begin{aligned}
+    \|x\|_1 &= \sum_{i\in I}|x_i|, &
+    \|x\|_2 &= \left(\sum_{i\in I}x_i^2\right)^{1/2},\\
+    \|x\|_\infty &= \max_{i\in I}|x_i|, &
+    \langle x,y\rangle &= \sum_{i\in I}x_i y_i.
+  \end{aligned}
+\]
+These norms serve different purposes. For a vector of values indexed
+by vertices, $\|x-y\|_\infty$ is the largest error at any starting
+vertex. For a vector of integer coefficients indexed by edges,
+$\|a\|_1$ counts the total absolute multiplicity with which edges
+enter a comparison. We write $\langle w,a\rangle=\sum_e w(e)a_e$
+for the corresponding linear combination of rewards.
+The sign function satisfies $\operatorname{sgn}(0)=0$. We write $\ln$
+for the natural logarithm and $\log_2$ for the binary logarithm.
+The notation $\widetilde O$ suppresses factors polylogarithmic in the
+size parameters, that is, factors bounded by fixed powers of
+logarithms of those parameters. A dyadic rational is a number
+$k/2^j$ with integers $k$ and $j\geq0$. The floor $\lfloor x\rfloor$
+and ceiling $\lceil x\rceil$ are the nearest integers weakly below
+and weakly above $x$, respectively.
+
+We count exact rational arithmetic operations, comparisons, and
+ordinary operations on indices of the stored data. The graph is
+given by adjacency lists. In a parity game the binary input record
+for each priority provides constant-time access to its least
+significant bit. Bit lengths refer to the binary lengths
+of integers and of numerators and denominators of rationals.
+The operation count and the bounds on intermediate bit lengths
+are established separately.
+
+\begin{definition}[Arena and play]
+A deterministic turn-based arena is a finite directed graph $G=(V,E)$,
+with $E\subseteq V\times V$, and a partition
+$V=V_{\mathrm{Max}}\sqcup V_{\mathrm{Min}}$. We allow self-loops.
+We assume that $V$ is nonempty and every vertex has an outgoing edge.
+A play from $v_0$ is an infinite sequence $v_0e_0v_1e_1\cdots$ in which
+$e_t$ is an edge from $v_t$ to $v_{t+1}$ chosen by the owner of $v_t$.
+\end{definition}
+
+\begin{definition}[Strategies]
+A strategy for player $P$ assigns an outgoing edge to each finite play
+prefix ending at a vertex owned by $P$. The strategy is positional if
+the assigned edge depends only on the last vertex. A pair $(\sigma,\tau)$
+of strategies for Max and Min, respectively, determines a unique play
+$\pi(v;\sigma,\tau)$ from each starting vertex $v$.
+\end{definition}
+
+\begin{definition}[Mean-payoff games]
+A mean-payoff game is an arena equipped with an integer reward function
+$w\colon E\to\mathbb Z$. The payoff of a play $\pi=v_0e_0v_1e_1\cdots$ is
+\[
+  \operatorname{MP}_w(\pi)
+  = \liminf_{T\to\infty}\frac{1}{T}\sum_{t=0}^{T-1} w(e_t).
+\]
+Here the limit inferior of averages $a_T$ is
+$\lim_{k\to\infty}\inf_{T\geq k}a_T$. It agrees with the ordinary
+limit when the averages converge and also assigns a payoff when they
+oscillate. Max seeks to maximize this payoff and Min seeks to minimize it.
+\end{definition}
+
+\begin{definition}[Value and optimal strategies]
+For a starting vertex $v$, the lower and upper values are, respectively,
+\[
+  \sup_\sigma \inf_\tau \operatorname{MP}_w(\pi(v;\sigma,\tau))
+  \qquad\text{and}\qquad
+  \inf_\tau \sup_\sigma \operatorname{MP}_w(\pi(v;\sigma,\tau)),
+\]
+where $\sigma$ and $\tau$ range over the strategies of Max and Min,
+respectively. When the two quantities coincide, their common value is
+denoted by $\operatorname{val}_w(v)$. A strategy is optimal if, from
+every starting vertex $v$ and against every opposing strategy, it
+guarantees a payoff of at least $\operatorname{val}_w(v)$ for Max or at most
+$\operatorname{val}_w(v)$ for Min.
+\end{definition}
+
+\begin{theorem}[Positional determinacy]
+\label{thm:mean-payoff-determinacy}
+Every mean-payoff game has a value at each vertex. Each player has a
+single positional strategy that is optimal from every starting
+vertex~\cite{ehrenfeuchtMycielski1979,bjorklundSandbergVorobyov2004}.
+\end{theorem}
+
+\begin{definition}[Parity games]
+A parity game is an arena equipped with a priority function
+$\kappa\colon V\to\mathbb Z$. Even controls $V_{\mathrm{Max}}$ and Odd
+controls $V_{\mathrm{Min}}$. The parity of the largest priority that
+occurs infinitely often determines the winner. A strategy is winning
+from $v$ if it guarantees a win from $v$ against every opposing
+strategy. A player's winning region consists of the vertices from
+which that player has a winning strategy.
+\end{definition}
+
+\begin{theorem}[Positional determinacy for parity games]
+The winning regions of Even and Odd partition $V$. Each player has
+a single positional strategy that wins from every vertex in that
+player's winning region~\cite[Corollary~6.2]{bjorklundSandbergVorobyov2004}.
+\end{theorem}

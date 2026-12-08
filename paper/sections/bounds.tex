@@ -1,0 +1,143 @@
+\section{Operation bounds}
+\label{sec:counts}
+
+There are two kinds of queries in the count. A probe of the recursive
+search makes one call to the game's sign oracle. Choosing the proposal
+for that probe requires several queries to the market objective.
+Here $P$ counts proposals over the entire recursion, $Q$ counts
+groups of experts, $N$ is the search dimension, and $L$ measures
+the number of bits needed to specify the search range.
+
+The exact market uses the half-integral price computation of
+Appendix~\ref{sec:price-computation}. It makes $O(N^2L)$ objective
+and subgradient queries per proposal and uses $O(N^6L^2)$ further
+operations for the ellipsoid geometry. The query and maintenance
+bounds in Section~\ref{sec:market} give total market and geometry
+work
+\begin{equation}
+ \widetilde O\!\left(
+ P\left[N^2L\bigl(Q(P^3+L)+N\bigr)
+       +Q(P^3+L)+N^6L^2\right]\right).
+ \label{eq:exact-cost}
+\end{equation}
+
+The sampled version uses a deterministic weighted sample of each
+market. The sample has a constant number of representatives per
+group and preserves the aggregate gain to fixed accuracy uniformly
+over all trial prices and feedback. Appendix~\ref{app:sampling}
+shows that constant error suffices for the root-success proof.
+It also constructs the sample in $\widetilde O(Q(P^3+L))$
+operations per proposal. Each optimizer query on the sample
+then costs $O(Q+N)$ operations. All weight updates still use the
+exact market. The cost in~\eqref{eq:exact-cost} becomes
+\begin{equation}
+ \widetilde O\!\left(
+ P\left[N^2L(Q+N)+Q(P^3+L)+N^6L^2\right]\right).
+ \label{eq:sample-cost}
+\end{equation}
+
+Substitute $Q=\widetilde O(N^5)$ and $P=O(N^{p_*}L)$
+from~\eqref{eq:probe-bound}. The leading terms give the following
+bounds on total market and geometry work.
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\hline
+Market & Leading term & After substitution \\
+\hline
+Full market at each trial price & $P(N^2L)QP^3$ &
+  $\widetilde O(N^{7+4p_*}L^5)$ \\
+One sample per proposal & $PQP^3$ &
+  $\widetilde O(N^{5+4p_*}L^4)$ \\
+\hline
+\end{tabular}
+\end{center}
+
+In the sampled bound, the fourth power of $P$ comes from paying
+$\widetilde O(P^3)$ per group to construct a sample at each of $P$
+proposals. Reusing the sample makes the subsequent optimizer queries
+cheap. In the exact version, the optimizer pays for querying the
+full index at each of its $O(N^2L)$ trials per proposal.
+
+There is one oracle call per proposal. Each scans the arena and
+costs $O(m+n)$ operations, with $m\leq n^2$ by the definition of
+the arena. Computing each coordinatewise median by sorting adds at most
+$O(NPD\log_2(P+2))$ operations, since each internal node uses its
+children's prices and each leaf uses a history of length $D$.
+These costs fit within the bounds above. The initial input scan
+costs $O(m+n)$, and reward compression costs $O(n^{22})$. The
+priority encoding and the final recovery of strategies and values
+are accounted for in Section~\ref{sec:reductions}.
+
+In the game reductions $N=n$. For mean payoff, $L=O(n^6)$, so
+the factor $N^2L$ accounts for the eight-power difference between
+the displayed bounds. Since $p_*<38.5$, the exponents
+$37+4p_*$ and $29+4p_*$ are strictly below $191$ and $183$,
+respectively. For parity we have
+$L=O((d+1)\log_2(n+1))$. Retaining the powers of $d+1$, the
+exponents on $n$ are $7+4p_*<161$ and $5+4p_*<159$.
+The fixed strict gaps absorb every polylogarithmic factor,
+since $d\leq n$ and $L$ is polynomially bounded in $n$ in both
+cases. This yields the ordinary big-$O$ bounds in
+Theorems~\ref{thm:exact-market} and~\ref{thm:sampled-market}.
+All intermediate numbers have polynomial bit length by the
+compression, oracle, market, and price-arithmetic bounds.
+
+\paragraph{Search size.}
+The proof gives a branching factor of $23401$ below the root.
+Even the running example has depth seven, for a total of
+$r_0(1+r+\cdots+r^6)$ proposals with these parameters.
+A reduction in $p_*$ would improve the leading exponents at
+four times that reduction within this implementation.
+
+\subsection{Comparison with the weight-dependent bound}
+\label{sec:weight-comparison}
+
+Write $W=\max\{1,\max_{e\in E}|w(e)|\}$. To obtain both optimal
+strategies with the algorithm of Comin and Rizzi~\cite[Section~4]{cominRizzi2017},
+run it once on the original game and once with the players exchanged
+and the rewards negated. Under positional play, negation reverses
+the payoff of each resulting cycle. Positional determinacy then
+identifies the strategy from the second run as optimal for Min in
+the original game. The two runs still cost $O(mn^2W)$.
+
+Balancing $mn^2W$ against the sampled bound $m+n^{183}$ in
+Theorem~\ref{thm:sampled-market} gives the scale $W=n^{181}/m$.
+The Comin--Rizzi expression is smaller by a polynomial factor when
+$W$ is a polynomial factor below that scale. The displayed sampled
+bound is smaller when $W$ is a polynomial factor above it.
+
+We can sharpen this comparison by retaining the precision parameter.
+The discounted reduction and strategy recovery also apply directly
+to the original integer rewards. Compute the compressed rewards
+and solve using whichever reward vector has the smaller maximum
+absolute entry. Both choices preserve the optimal strategies.
+The precision estimate in Section~\ref{sec:sign-reduction} then gives
+\[
+ L=O\!\left(\min\{n^6,\ \log_2(n+1)+\log_2(W+1)\}\right).
+\]
+With $c_*=5+4p_*\approx158.969$, equation~\eqref{eq:sample-cost}
+gives $\widetilde O(m+n^{22}+n^{c_*}L^4)$ arithmetic operations.
+The $n^{22}$ term pays for compression even when we end up using
+the original rewards. Around $W=n^{c_*-2}/m$, the reward bound is
+polynomial in $n$ and $L=O(\log_2(n+1))$. This gives the sharper
+crossover scale $n^{c_*-2}/m$ up to polylogarithmic factors.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\hline
+Arena & Headline crossover & Precision-sensitive crossover \\
+\hline
+Sparse, $m=\Theta(n)$   & $n^{180}$ & $n^{c_*-3}\approx n^{155.969}$ \\
+Dense, $m=\Theta(n^2)$  & $n^{179}$ & $n^{c_*-4}\approx n^{154.969}$ \\
+\hline
+\end{tabular}
+\end{center}
+
+More precisely, for any fixed $\varepsilon>0$, if
+$W\leq n^{c_*-2-\varepsilon}/m$, the Comin--Rizzi expression is
+smaller than the precision-sensitive expression by a polynomial factor.
+If $W\geq n^{c_*-2+\varepsilon}/m$, the precision-sensitive expression
+is smaller by a polynomial factor. For the latter comparison, the
+ratio $(\log_2(n+1)+\log_2(W+1))^4/W$ decreases in $W$ for
+sufficiently large $n$, and the compression cap can only reduce the
+numerator. These crossovers compare worst-case upper bounds.

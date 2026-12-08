@@ -1,0 +1,137 @@
+\section{Quantitative reward compression}
+\label{app:compression}
+
+We prove Lemma~\ref{lem:reward-compression} by simultaneous
+approximation in the spirit of Frank and Tardos
+\cite{frankTardos1987}. This is the linear-form specialization
+of the compression argument in
+\cite[Lemmas~5.3 and~5.4]{openai2026strongly}. Put
+$s=|E|\leq n^2$, $M=2n^2$, and $\epsilon=1/(2M)$. Take a
+power of two $C$ such that
+\[
+ 2^{s/2}C^{-1/(s+1)}\leq \epsilon/2,\qquad
+ \log_2 C=O(s^2+s\log_2(2M)).
+\]
+For example, choose an integer exponent for $C$ by rounding
+up $(s+1)(s/2+\log_2(2/\epsilon))$, using a dyadic upper
+bound for $2/\epsilon$. This requires only integer arithmetic
+and comparisons.
+
+Think of the compressed vector as a sequence of integer digits. The
+first digit captures the largest scale in the rewards. If a cycle
+comparison has zero scalar product with that digit, later digits
+decide it. Each digit leaves a small enough remainder that its nonzero
+comparisons are final. Each step also eliminates a nonzero coordinate,
+which bounds the number of digits needed.
+
+\paragraph{One approximation.}
+Given a nonzero remainder $v\in\mathbb Q^s$, let
+$X=\|v\|_\infty>0$. Approximate $v/X$ by a dyadic vector $u$
+of sup norm error at most $\epsilon/(4C)$, using binary
+search for each coordinate. A lattice is the set of integer
+combinations of linearly independent basis vectors. Consider the lattice
+\[
+ \{(qu-z,q/C):q\in\mathbb Z,\ z\in\mathbb Z^s\}.
+\]
+The first $s$ coordinates measure how well one denominator $q$
+approximates all entries of $u$ at once. The last coordinate
+penalizes large denominators. Thus a short nonzero lattice vector
+gives both a small approximation error and a bound on $|q|$.
+The lattice has dimension $s+1$ and determinant $1/C$, the absolute
+determinant of its basis matrix. Clear the dyadic denominator to get
+an integer basis. The Lenstra--Lenstra--Lov\'asz (LLL) algorithm
+changes the basis while preserving the lattice and guarantees a
+short first basis vector~\cite{lenstraLenstraLovasz1982}. After
+scaling back, its first-vector bound gives a nonzero vector of Euclidean
+norm at most $2^{s/2} C^{-1/(s+1)}\leq\epsilon/2$.
+It has $q\ne0$, since a nonzero vector with $q=0$ has
+norm at least one. After reversing signs if needed,
+$1\leq q\leq C$ and $\|qv/X-z\|_\infty\leq\epsilon$.
+In particular $\|z\|_\infty\leq q$. Record the integer
+vector $z$, set $\lambda=X/q$, and replace $v$ by
+$v-\lambda z$. The new norm is at most $\epsilon\lambda$.
+At a coordinate attaining $|v_i|=X$, integrality and
+$\epsilon<1$ force $z_i=\pm q$ with the matching sign.
+That coordinate becomes zero. A zero coordinate stays zero
+by the same integrality argument.
+
+Write $K$ for the reward multiplier in the running example, to
+distinguish it from the norm bound $M=2n^2$. Then $X=4K$ and the entries of $w/X$
+are $0,1/2,1$. This gives an exact dyadic approximation.
+The smallest positive $q$ giving $qu-z=0$ is $q=2$,
+with $z=w/(2K)$. Using this vector gives $\lambda=2K$ and a zero remainder
+in one step, illustrating why the size of the multiplier
+$K$ does not determine the size of the recorded digit.
+
+\paragraph{Preserving signs.}
+Starting from the original reward vector, repeat the step
+until the remainder is zero. There are at most $s$ steps.
+For any $a$ with $\|a\|_1\leq M$, if its first nonzero scalar
+product with a recorded vector occurs at step $j$, the
+remainder after that step contributes at most
+$M\epsilon\lambda_j<\lambda_j$ to the scalar product.
+The leading integer scalar product times $\lambda_j$ has
+absolute value at least $\lambda_j$. Thus the first nonzero
+recorded scalar product determines the sign of
+$\langle w,a\rangle$. If every recorded scalar product
+vanishes, so does the original one.
+
+Encode the vectors as digits in base $2CM+1$, in the order
+recorded with the first digit most significant. A scalar
+product of any digit with $a$ has absolute value at most
+$CM$, so the lower place values contribute less than half
+the place value of the first nonzero digit. The encoded
+integer vector $\widehat w$ therefore preserves every
+sign. Its entries use
+$O(s\log_2(2CM+1))=O(s^3+s^2\log_2(2M))=O(n^6)$ bits.
+If the initial vector is zero, return zero directly.
+
+\paragraph{Operation count.}
+The integer basis used in one LLL call has dimension
+$k=s+1$ and entry bit lengths
+$B=O(s^2+s\log_2(2M))=O(n^4)$. Put $h=B+\log_2(k+1)$.
+For a basis $b_1,\ldots,b_k$, the $j$th prefix Gram determinant is
+$\det(\langle b_u,b_v\rangle)_{1\leq u,v\leq j}$. The product
+$D_0$ of these determinants for the initial basis has logarithm
+$O(k^2 h)$ by Hadamard's
+inequality. In a size reduction, LLL subtracts an integer multiple
+of an earlier basis vector from a later one. This preserves the
+volume spanned by each prefix and hence its Gram determinant. Thus
+size reductions preserve the product, and
+each swap in LLL with parameter $3/4$ reduces it by a
+factor at most $3/4$. The product stays at least one.
+There are $O(k^2h)$ swaps and forward steps, and at most
+$k$ size reductions per step.
+
+For one size reduction, recomputing Gram--Schmidt data
+takes $O(k^3)$ rational operations. To count the rounding
+of a coefficient, note that all prefix Gram determinants
+are integers between $1$ and $D_0$. Thus the squared
+Gram--Schmidt lengths lie between $1/D_0$ and $D_0$.
+Previously reduced basis vectors have norm
+$O(\sqrt{kD_0})$ by size reduction. A vector at the start
+of a pass is original or has already been fully size
+reduced in an earlier pass. During the at most $k$
+subtractions in a pass, its norm grows by a factor at
+most polynomial in $k$ and $D_0$ at each subtraction.
+Indeed the coefficient against $b_j^*$ has absolute
+value at most the current norm divided by $\|b_j^*\|_2$,
+and rounding adds at most one. These bounds give
+$O(k^3h)$ bits for every integer coefficient. It can be
+found in $O(k^3h)$ comparisons by doubling and binary search.
+The $O(k^2h)$ steps perform $O(k^3h)$ size reductions in total.
+Charging $O(k^3)$ for the Gram--Schmidt data and $O(k^3h)$ for
+rounding gives $O(k^6h^2)$ operations per call. The forward
+steps, swaps, and dyadic basis construction fit this bound.
+For at most $s$ calls, $s\,O(k^6h^2)=O(n^{22})$ since
+$s,k=O(n^2)$ and $h=O(n^4)$. The search precision uses the
+$O(n^6)$ output bit length established above.
+
+The bounded vector norms in LLL give polynomial bit
+lengths for its integer vectors and rational Gram
+computations. In the outer iteration the common denominator
+of the remainder grows by at most a factor $C$ per step,
+and its norm stays bounded by the initial norm. Thus
+the approximation, remainder updates, and digit encoding
+also have intermediate bit lengths polynomial in the
+original binary input length.

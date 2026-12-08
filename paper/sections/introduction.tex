@@ -1,0 +1,277 @@
+\section{Introduction}
+\label{sec:introduction}
+
+An arena is a finite directed graph in which every vertex has an outgoing
+edge and belongs to one of two players. At each move the owner of the
+current vertex chooses the next edge. In a mean-payoff game the payoff
+is the limit inferior of the average reward over the first $T$ edges as
+$T$ grows. The value at a vertex is the payoff Max can guarantee from
+below and Min can guarantee from above. In a parity game, vertices
+carry integer labels called priorities,
+and Even wins exactly when the largest priority visited infinitely often
+is even. A player's winning region consists of the starting vertices
+from which that player can force a win. A positional strategy is
+memoryless, i.e., its choice depends only on the current vertex.
+
+A strongly polynomial bound counts arithmetic and comparison steps in
+terms of the combinatorial input sizes, here the numbers of vertices,
+edges, and distinct priorities, independently of the bit lengths of the
+input numbers. It also requires all intermediate numbers to have bit
+length polynomial in the binary input length. OpenAI obtained such a
+bound for mean-payoff games using a search procedure shared with its
+linear programming algorithm~\cite[Theorem~11]{openai2026strongly}.
+We refine that search and bound its implementation cost explicitly.
+Our search uses a market,
+a collection of predictors whose weighted bids guide the choice of
+the next trial vector. For the parity bounds we assume that the least
+significant bit of a priority is accessible in one operation from its
+binary input record. This bit determines whether the priority is even.
+
+\begin{theorem}[Exact-market bounds]
+\label{thm:exact-market}
+Let $G$ be a finite deterministic turn-based arena without sinks, with
+$n$ vertices and $m$ edges.
+\begin{enumerate}
+  \item For integer-reward mean-payoff games on $G$, a deterministic
+  algorithm computes all exact values and optimal positional strategies
+  for both players in $O(m+n^{191})$ arithmetic operations.
+  \item For parity games on $G$ with $d$ distinct priorities, a
+  deterministic algorithm computes both winning regions and positional
+  winning strategies in $O(m+n^{161}(d+1)^5)$ arithmetic operations.
+  In particular, the worst-case bound is $O(m+n^{166})$. The
+  algorithm also reads the least significant bit of each priority
+  from its binary input record.
+\end{enumerate}
+The bounds count exact rational arithmetic, comparisons, and operations
+on indices of the stored data.
+Every intermediate number has bit length polynomial in the binary
+input length.
+\end{theorem}
+
+\begin{theorem}[Sampled-market bounds]
+\label{thm:sampled-market}
+Under the hypotheses of Theorem~\ref{thm:exact-market}, the same outputs
+can be computed deterministically in $O(m+n^{183})$ arithmetic operations
+for integer-reward mean-payoff games and $O(m+n^{159}(d+1)^4)$ for parity
+games with $d$ distinct priorities. The latter is $O(m+n^{163})$ in the
+worst case. The bit-length guarantee of Theorem~\ref{thm:exact-market}
+continues to hold.
+\end{theorem}
+
+Sections~\ref{sec:reductions}--\ref{sec:counts} and
+Appendices~\ref{app:compression}--\ref{app:sampling} give a
+self-contained exposition and proof of both bounds. Section~\ref{sec:search}
+establishes the extremal-price search guarantee directly. The proofs
+use classical results on positional determinacy, LLL lattice reduction,
+and the ellipsoid method.
+
+Both theorems give exact game outputs. They differ in how the algorithm
+chooses its next trial vector. Theorem~\ref{thm:exact-market} uses the
+whole market for this calculation. Theorem~\ref{thm:sampled-market}
+uses a deterministic sample, then updates the weights of the whole
+market. The accuracy required to extract optimal strategies is the same.
+
+\subsection*{From linear programming to price search}
+
+A linear program (LP) optimizes a linear objective subject to linear
+inequalities. Here the combinatorial sizes are the numbers of variables
+and constraints. The feasibility problem asks whether there is an $x$
+with $Ax\leq b$, one inequality per row. The slack $b-Ax$ records
+the margin in each row and is nonnegative at a feasible point.
+By Farkas' lemma, an infeasible system
+has a multiplier $u\geq0$ with $A^{\mathsf T}u=0$ and
+$b^{\mathsf T}u<0$. Such a multiplier combines the original
+inequalities to give $0\leq b^{\mathsf T}u<0$.
+OpenAI puts both types of certificate into a common form. The slack
+space
+\[
+ \mathcal S=\{(\lambda b-Ax,\lambda):x\in\mathbb R^n,\ 
+                                     \lambda\in\mathbb R\}
+\]
+contains a nonnegative vector with positive last coordinate exactly
+when the system is feasible. If $\lambda>0$, then
+$b-A(x/\lambda)\geq0$. The orthogonal complement $\mathcal S^\perp$
+is the set of vectors with zero inner product against every vector
+in $\mathcal S$. It consists of the
+vectors $(u,-b^{\mathsf T}u)$ with $A^{\mathsf T}u=0$. A nonnegative
+vector there with positive last coordinate certifies
+infeasibility~\cite[Section~2.1]{openai2026strongly}.
+
+The two possible sides are $\mathcal S$ and $\mathcal S^\perp$.
+Finding which contains a nonnegative vector positive in the last
+coordinate is difficult when that
+coordinate is tiny relative to the rest of the certificate.
+The algorithm searches over changes of units. A price $p_i$
+specifies the factor $2^{-p_i}$ for coordinate $i$ in $\mathcal S$
+and the reciprocal factor $2^{p_i}$ in $\mathcal S^\perp$.
+This preserves orthogonality. For example,
+$(1,2^{-40})$ becomes $(1,1)$ after multiplying its second
+coordinate by $2^{40}$. A query reports which side contains a
+certificate at each coordinate, with reliable answers where a
+rescaled certificate entry is sufficiently large relative to
+its other entries. Price search changes the scales to bring the
+needed entries into view.
+
+The scale factors can be too large to represent directly. OpenAI
+uses short substitutes for logarithms of determinant magnitudes
+to preserve the comparisons needed by the queries. The sign
+tests can then use an LP algorithm whose running time is polynomial
+in the binary input length. Its rational input here has bit length
+bounded in terms of the dimensions. If the logarithm of a new
+determinant magnitude cannot be approximated in the current scales,
+the search restarts
+with a larger set of scales.
+A counting argument bounds the number of restarts by a polynomial
+in the dimensions. With the sides known, one can test which coordinates
+can be set to zero while retaining a certificate and recover it
+by linear algebra. Feasibility tests of the same kind determine whether
+an optimum exists or a feasible direction improves the objective
+without bound, yielding the LP
+algorithm~\cite[Sections~2--5]{openai2026strongly}.
+
+\subsection*{The game algorithm}
+
+In a discounted game the weight of each successive reward is
+$\beta\in(0,1)$ times the weight of the preceding one. Given trial values
+$x$, the Bellman map $F$ looks one move ahead at every vertex, using
+$x$ for the continuation values and taking the best choice for its
+owner. A fixed point is a vector $v^*$ satisfying $F(v^*)=v^*$.
+Both game algorithms reduce to approximating this vector.
+For mean-payoff games, reward compression~\cite{frankTardos1987}
+preserves the ordering of average rewards on simple cycles (cycles
+with no repeated vertex before returning to the start) and bounds the
+reward bit lengths in terms of the arena size. For parity games, we
+encode the priorities as integer rewards so that a simple cycle has
+positive mean exactly when its largest priority is
+even~\cite[Section~3]{jurdzinski1998}. In both cases, a sufficiently
+accurate approximation to the fixed point yields the required
+positional strategies by choosing an extremizing edge at each vertex.
+
+\paragraph{Running example.}
+Max owns $a$ and $c$, and Min owns $b$. Take the rewards below
+multiplied by any positive integer $M$.
+\[
+\begin{array}{c|rrrrrrr}
+ \text{edge} & aa & ab & ba & bb & bc & ca & cc\\ \hline
+ w/M         &  0 &  2 &  0 &  2 &  2 &  0 &  4
+\end{array}
+\]
+Every vertex can reach every other vertex. If Max chooses $a\to b$ and
+stays at $c$, and Min chooses $b\to a$, play alternates from
+$a$ or $b$ and stays at $c$ from $c$. The corresponding payoffs
+are $M,M,4M$. We will recover these choices from the Bellman
+equations and use the same arena to illustrate the price search.
+
+For games a price vector represents a trial value vector $x$.
+The residual $F(x)-x$ records the change made by one Bellman update.
+With one coordinate, its sign tells us which side of $x$
+contains $v^*$, so bisection suffices. With several coordinates we
+measure distance by the largest coordinate difference,
+$\|x-y\|_\infty=\max_i|x_i-y_i|$. The map is a contraction because
+$\|F(x)-F(y)\|_\infty\leq\beta\|x-y\|_\infty$. In particular,
+$\|F(x)-v^*\|_\infty<\|x-v^*\|_\infty$ whenever $x\ne v^*$.
+Thus if coordinate $i$ has the largest absolute error, $F_i(x)$
+lies closer to $v_i^*$ than $x_i$ does, and $F_i(x)-x_i$ points
+toward $v_i^*$. The algorithm can evaluate all the signs of
+$F(x)-x$ directly. Price search uses them even when the
+coordinates of largest error are unknown, just as in the
+LP search the largest rescaled entries are
+unknown~\cite[Section~8]{openai2026strongly}.
+
+The procedure that returns these signs on request is the sign oracle.
+One call returns a sign for every vertex.
+In the market, a signed coordinate $(i,h)$ has a direction
+$h\in\{-1,1\}$ and signed price $hp_i$ at prices $p$. An expert
+assigns bids to signed coordinates and computes each surplus
+as bid minus signed price. The utility of a bid is its surplus less the expert's threshold,
+and the utility of abstaining is zero. The market chooses
+a price by approximately minimizing the weighted average of the experts' best
+utilities. OpenAI's recursion uses experts with four bids
+and sends part of each expert's weight into a recursive
+call~\cite[Sections~6.1--6.5]{openai2026strongly}. We analyze the same
+returned child price at several thresholds. Each threshold is the
+surplus of a chosen signed coordinate, called a pivot, at the parent
+proposal.
+Successful thresholds certify feedback at the parent, and failed
+thresholds give a lower bound on the weight returned by the child.
+In the abstract search, a demand on a signed coordinate is a lower
+bound on its signed price. For search dimension $N$ and integer
+demands of magnitude at most $R$,
+the original bound is $O(N^{60}\log_2(NR+1))$
+probes, each obtaining one sign vector~\cite[Section~6.6]{openai2026strongly}.
+Write $L=1+\lceil\log_2(NR+2)\rceil$ for the bit-length parameter
+of this search. Our analysis reduces
+the exponent in this count to $p_*=\ln(23401)/\ln(100/77)<38.5$
+(Section~\ref{sec:search}).
+
+To bound the cost of computing each proposal, we maintain the current
+market weights and all suspended parent shares on the same partition
+of the bid space (Section~\ref{sec:market}). The sampled implementation
+constructs one deterministic weighted sample per proposal and uses it
+throughout the price optimization. The sample approximates aggregate
+gain uniformly over prices and feedback vectors, which lets the
+recursion use a fixed error tolerance (Appendix~\ref{app:sampling}).
+Section~\ref{sec:counts} combines the probe count, the cost per probe,
+and the precision required by the game reductions.
+
+\subsection*{Related work}
+
+Comin and Rizzi~\cite[Section~4]{cominRizzi2017} compute the values
+and an optimal positional strategy for one player in $O(mn^2W)$ time,
+where $W$ is the maximum absolute integer reward (taken to be at least
+one). This bound is pseudo-polynomial because it depends on $W$ itself,
+which can be exponential in its binary length. The bound is smaller
+for modest $W$, while our strongly polynomial bound is independent of
+$W$. Section~\ref{sec:weight-comparison} gives the ranges of $W$ for
+which each upper bound is smaller.
+
+Fearnley~\cite[Theorem~3.9 and Section~4]{fearnley2026contraction}
+uses OpenAI's recursive search to approximate the fixed point of a
+general $\ell_\infty$ contraction. Either his solver or ours can
+perform the fixed-point step for the same mean-payoff or parity game.
+Both use the discounted Bellman map $F$, with one coordinate per
+vertex. Fearnley's formulation uses the cube $[0,1]^n$, obtained
+from our cube $[-1,1]^n$ by the affine change $x\mapsto(x+\mathbf{1})/2$.
+This change preserves the contraction factor and rescales tolerances
+by a factor of two. In our coordinates, if $F$ has contraction factor
+$\beta$ and fixed point $v^*$,
+a residual $\|F(x)-x\|_\infty\leq(1-\beta)e$ guarantees
+$\|x-v^*\|_\infty\leq e$. Lemma~\ref{lem:discount-recovery} then
+recovers exact strategies from either approximation.
+
+On a grid of dimension $N$ and width $q$, Fearnley finds a hidden
+vector in $O(N^{60}\log_2(Nq))$ sign queries. At the residual
+tolerance above, his grid spacing is of order $(1-\beta)^2e$.
+Hence $N=n$ and $\log_2(nq)=O(L)$ for the precision parameter $L$
+in Section~\ref{sec:sign-reduction}. On this game his analysis gives
+$O(n^{60}L)$ Bellman evaluations, with a dimension exponent of about
+$59.02$ before rounding. Our variant searches over prices for signed
+coordinates. Averaging over pivot thresholds in the recursion gives
+$O(n^{p_*}L)$ evaluations, with $p_*<38.5$. This argument uses only
+the sign guarantees of the abstract search problem
+(Section~\ref{sec:search}). The game reductions determine the precision
+$L$ needed for exact recovery and implement each sign query by a single
+scan of the arena.
+
+For work outside the sign oracle, Fearnley proves a bound of
+$O((N+\log_2 q)^{1295})$ bit operations. Our game theorems count
+arithmetic operations, including the cost of every Bellman evaluation.
+This measures how the work grows with the arena size independently of
+the bit lengths of the rewards or priorities. Even a single vertex with
+a self-loop of positive integer reward $W$ has exact value $W$, whose
+binary output takes $\lfloor\log_2 W\rfloor+1$ bits. We bound all
+intermediate bit lengths by a polynomial in the binary input length.
+A comparison of total bit complexity would require explicit bit costs
+for our arithmetic and for the oracle in Fearnley's solver.
+
+Lu, Xiao, and Fang~\cite[Theorems~1 and~2]{luXiaoFang2026stochastic}
+solve stochastic mean-payoff games with real data in
+$(n+m+2)^{O(2^k)}$ operations. Here $k$ counts the vertices where
+a probability distribution selects the successor. Their deterministic
+discounted solver repeatedly improves a current strategy, using price
+search in each round for a fixed-point computation with bounded
+coordinates.
+For $k=0$ their bound is polynomial with an unspecified degree.
+We give explicit exponents for integer-reward games by recovering
+both optimal strategies from a single discounted fixed-point
+approximation.

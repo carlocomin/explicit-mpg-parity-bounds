@@ -1,0 +1,395 @@
+\section{Recursive price search}
+\label{sec:search}
+
+We use the extremal-price model and recursive market of
+OpenAI~\cite[Section~6]{openai2026strongly}. This section specifies
+the algorithm and gives the pivot-averaging analysis. A
+\emph{slot} is a pair $s=(i,h)$ with $1\leq i\leq N$ and
+$h\in\{-1,1\}$. Write $p_s=hp_i$. A hypothesis specifies a set
+$S$ of slots and integer demands $a_s\in[-R,R]$ for $s\in S$.
+Its surplus at slot $s$ is $a_s-p_s$. A query at $p$ returns an
+$N$-vector of signs. A hypothesis is consistent with the query
+if, whenever the largest surplus in $S$ is nonnegative, the
+answer at coordinate $i$ is $h$ for every maximizing slot $(i,h)$.
+A slot meets its demand when its surplus is nonpositive. The
+goal is to meet every demand of each hypothesis consistent with
+the entire run. Thus a surplus of zero meets the demand and, if
+it is maximal, requires the query to return the prescribed sign.
+The empty hypothesis imposes no conditions.
+
+For example, a demand $a$ on $(i,+1)$ requires $p_i\geq a$,
+and a demand $b$ on $(i,-1)$ requires $p_i\leq-b$. The fixed point
+in Section~\ref{sec:sign-reduction} defines one such pair of bounds
+for every coordinate. The search knows neither endpoint. It sees only
+the signs at the prices it queries.
+
+\subsection{The market and the recursion}
+
+A recursive call is a node of a tree. The initial call is the root,
+at depth zero. A call made by a node is its child, one level deeper.
+The history at a node lists the proposals made by its ancestors on
+the path to that node. An \emph{expert} specifies an ordered list of
+four slots $s_1,\ldots,s_4$ with integer bids $b_1,\ldots,b_4$ in
+$[-R,R]$. Repetition is allowed. It either
+has threshold zero or specifies an additional pivot slot, its bid
+in $[-R,R]$, and a depth $j$. The second type bids only at depths
+greater than $j$. Its threshold is the guessed surplus of its
+pivot at the historical price at depth $j$. If an expert bids with
+threshold $\tau$, its utilities at a price $y$ are
+\[
+ b_i-\tau-y_{s_i}\quad(1\leq i\leq4),\qquad 0.
+\]
+The last option is the outside option. An inactive expert has only
+that option. Write $U_e(y)$ for the maximum utility of expert $e$.
+An expert with positive weight $w_e$ contributes proportionally
+to the market objective
+\[
+ \Phi(y)=\frac{\sum_e w_e U_e(y)}{\sum_e w_e}.
+\]
+For feedback $v\in\{-1,1\}^N$, a bid at slot $(i,h)$ has gain
+$hv_i$ and the outside option has gain zero. The gain $g_e$ used
+in the update is the least gain among the expert's maximizing
+options.
+
+A hypothesis describes what would count as a solution. An expert
+instead predicts feedback from just four bids. For example, an expert
+that selects $(i,-1)$ alone as its best option gains one if the
+feedback calls for a decrease at $i$ and loses one if it calls for an
+increase. The market uses the predictions of many such experts to
+choose a proposal. It seeks a price near the minimum of $\Phi$,
+where moving prices in any feedback direction can reduce the objective
+only slightly. Equation~\eqref{eq:finite-step} will translate this
+fact into a bound on the experts' aggregate gain.
+
+The root starts with weight one on every expert. An internal node
+performs its probes sequentially. In one probe it uses the current
+weights to choose a proposal $y$ whose coordinates are half-integral,
+that is, integer multiples of $1/2$.
+Set the child share $\chi=2^{-15}$ and the gain rate $\eta=13/200$.
+\begin{enumerate}
+ \item Suspend $(1-\chi)w_e$ for each expert and call the child
+ with weights $\chi w_e$ and $y$ appended to the price history.
+ \item If the child returns price $x$ and weights $w'_e$, query
+ the sign vector $z$ at $x$. Set the feedback at coordinate $i$
+ to $\operatorname{sgn}(x_i-y_i)$ when $x_i\ne y_i$ and to $z_i$
+ when $x_i=y_i$.
+ \item Compute $g_e$ at $y$ using this feedback and update the
+ weight of expert $e$ to
+\begin{equation}
+ (1-\chi)w_e(1+\eta g_e)+w'_e .
+ \label{eq:recombine}
+\end{equation}
+\end{enumerate}
+To take the coordinatewise median, sort the values in each coordinate
+separately and take the middle entry. The node returns this median
+of its child prices and its final weights. A leaf, a node with no
+children, returns the coordinatewise median
+of its history and its incoming weights. All medians have odd
+length, so their values are half-integral.
+
+Two parameters determine the query exponent. The depth must be
+large enough for the leaf median to succeed, and the number of probes
+at each internal node must be large enough for a failed return to
+force substantial weight growth. We specify both parameters here and
+prove these two properties below.
+The proof multiplies a fraction $\delta=9/50$ of the slot mass by $B=4$
+before renormalizing. Put $Z=1+(B-1)\delta$, $\theta=B/Z$,
+$\alpha=\sqrt B/Z=100/77$, and $K=1+\eta$. The analysis uses
+reserve parameters $s_0=31/40$ and $J=11/4$, and the bounds
+$\epsilon=4115/10^6$ and $\sigma=996/10^6$.
+Define
+\[
+ A=1+\frac{s_0J}{J-1},\qquad
+ C=\max\left\{\theta^4,\frac{\theta^4}{s_0\delta},J\theta^5\right\}.
+\]
+The leaf depth $D$ is the least positive odd integer with
+$\alpha^D>2N$. Each nonroot internal node has $r=23401$ probes.
+The possible pivot depths are $0,\ldots,D-1$. There are
+$E_*=(2N)^4(2R+1)^4(1+2ND(2R+1))$ experts. For either
+implementation, use the smallest odd root branching $r_0$ at least
+\[
+ r+\lceil 2A/\sigma\rceil\lceil\log_2(4E_*+4)\rceil .
+\]
+Thus $r_0=O(L)$. The number of proposals
+$P=r_0(1+r+\cdots+r^{D-1})$ satisfies
+\begin{equation}
+ P=O(N^{p_*}L),\qquad p_*=\frac{\ln r}{\ln\alpha}<38.5.
+ \label{eq:probe-bound}
+\end{equation}
+Indeed $D\leq\log_\alpha(2N)+2$, and the rational inequality
+$(100/77)^{77}>23401^2$ gives the strict comparison.
+Depth and branching can be calculated by exact comparisons and
+integer powering.
+
+\subsection{The threshold analysis}
+\label{sec:pivot-proof}
+
+Fix a complete run and a consistent nonempty hypothesis. All
+weights and prices in the run are now fixed. Thresholds,
+distributions, and pivots in the following argument are assigned
+for the analysis. The algorithm itself never sees them.
+
+At the root use threshold zero and the uniform distribution on
+$S$. At a node with threshold $t_0$ and distribution $m_0$, lay out
+the slots as consecutive intervals of lengths $m_0(s)$ in
+$[0,1)$, ordered by decreasing surplus at the current proposal.
+Fix a rule for breaking surplus ties. Multiply the first
+$\delta$ of the mass by $B$, allowing an interval to be split,
+and normalize by $Z$. This defines the child distribution $m_1$,
+with $m_1(s)\leq\theta m_0(s)$. A probe is \emph{light} if the
+mass of slots with surplus strictly above $t_0$ is at most
+$\delta$. Its child keeps the threshold and its descriptor.
+Otherwise the probe is \emph{heavy}. Choose any rank
+$z\in[0,\delta)$ and take the slot whose interval contains it
+as the pivot. Its surplus is the child threshold $t_1>t_0$.
+The child descriptor records this slot, its true demand, and the
+depth of the parent proposal.
+The distribution $m_1$ is independent of the selected pivot.
+
+A \emph{legal assignment} at a node consists of its threshold,
+descriptor, and slot distribution obtained by applying these rules
+along the path from the root, with any permitted choice of rank
+at each heavy probe. The root descriptor is zero.
+
+A price succeeds at a threshold when every surplus is at most
+that threshold. On a given signed coordinate this is a one-sided
+bound on the price. If the median violates the bound, a strict majority
+of the prices must violate
+that same bound on that same coordinate. Every slot strictly above an assigned child
+threshold at the parent proposal receives the full boost. If a
+leaf's returned median failed, one signed slot would exceed its
+final threshold in more than half of the proposals in its
+history. Thresholds are nondecreasing along a legal path, and
+medians commute with negation. That slot would receive the full
+boost in those probes and at least a factor $1/Z$ in all others.
+Its mass at the leaf would exceed
+$B^{D/2}/(2NZ^D)=\alpha^D/(2N)>1$. Thus every leaf succeeds at
+every legally reachable assignment.
+
+\paragraph{Running example.}
+The fixed-point hypothesis has six slots, each of root mass $1/6$.
+Let $A_i=a_{i,+1}$ be its demand for the positive slot of vertex
+$i$. Consider a proposal $y$ and a price $x$ returned by an
+internal child for which
+\[
+\begin{array}{c|ccc}
+ & (a,+1)&(b,+1)&(c,+1)\\ \hline
+ A_i-y_i & 4&2&0\\
+ A_i-x_i & 3&3&0
+\end{array}
+\]
+The negative slots have negative surplus at both prices, since
+$a_{i,-1}+A_i\leq -e/\Delta$. The probe is heavy since $2/6>\delta$.
+At ranks in $[0,1/6)$ the pivot is $(a,+1)$ and the child meets
+threshold $4$. At ranks in $[1/6,9/50)$ the pivot is $(b,+1)$
+and the same child fails at threshold $2$. Its movement gives
+feedback $+1$ at $a$ and $-1$ at $b$. A zero-threshold expert
+sampling the positive slot of $a$ at least once with its true bid,
+and using true bids elsewhere, has gain $+1$. If its weight started
+at one, it ends the probe with $(1-\chi)(1+\eta)+w'_e$.
+
+If the parent surplus at $b$ were zero, the proposal would be
+light. Its child would keep threshold zero, and this same $x$
+would fail. For the leaf calculation, $D=7$ in this arena.
+A slot with positive surplus above the assigned final threshold
+at the leaf median would have been fully boosted at least four
+times. Its mass would be at least $4^4/(6Z^7)>1$.
+
+At depth $l$ form a nonnegative measure $\pi$ on the experts.
+This measure depends on the hypothesis and the chosen thresholds.
+The algorithm updates its own weights $w_e$ by~\eqref{eq:recombine}.
+The current component of $\pi$ has mass one and samples four independent
+slots from $m_0$, using their true demands and the current
+threshold descriptor. The descriptor is either zero or a past
+pivot slot, its true demand, and its depth. For each
+$j=l,\ldots,D-1$ add a reserve of mass $s_0J^{l-j}$, independently
+sampling four slots and one pivot from $m_0$ with true demands
+and pivot depth $j$. These experts are inactive at depth $l$.
+The total mass is at most $A$.
+
+For each expert let $u_e$ be the ratio of returned to incoming
+weight at a node, and put $H_e=\ln(1+\chi u_e/K)$. Write $H'$ for
+the child bonuses at a probe and $\langle\pi,H\rangle=\sum_e\pi_eH_e$.
+
+In the running example the child runs once. Its returned price has
+largest surplus $3$, so it meets threshold $4$ and fails at threshold
+$2$. The proof can use both facts because the pivot rank selects the
+threshold against which we test the return after its price and weights
+are fixed. Success at $4$ certifies correct feedback for the parent's
+highest-surplus slot. Failure at $2$ lets us apply the induction
+hypothesis to the weights returned by that same child. Averaging over
+pivot ranks combines these contributions. The lemma shows that a node
+whose median fails must return a weighted bonus of at least $\sigma T$.
+At the root, the upper bound on total market weight makes a bonus
+that large impossible.
+
+\begin{lemma}[Weight return at a failed node]
+\label{lem:failure-bonus}
+In a run of the stated recursion with half-integral proposals,
+fix a consistent hypothesis. For every legal assignment at an
+internal node with $T$ probes, if its returned price fails at
+the assigned threshold, then
+\begin{equation}
+ \langle\pi,H\rangle\geq \sigma T.
+ \label{eq:failure-bonus}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Induct from the leaves, which succeed at every legal assignment.
+Fix the assignment at the current node. The same parent measure
+$\pi$ applies to all of its probes, and its reserve experts have
+zero local gain.
+
+\paragraph{Light probes.}
+If a child succeeds at threshold $t_1$, every slot whose parent
+surplus is at least $t_1$ receives correct feedback. Its signed
+price must weakly increase. A strict increase supplies the correct
+sign directly. At equality the slot attains maximum child surplus
+$t_1\geq0$, so consistency supplies the sign. Thus when a light
+child succeeds, every maximizing bid of a current expert receives
+a nonnegative gain, including a possible tie with the outside
+option. The weighted log gain at the parent is nonnegative.
+If the child fails, it is internal. Its current measure is
+dominated by $\theta^4$ times the parent current measure and its
+reserves by $J\theta^5$ times the matching parent reserves.
+Equation~\eqref{eq:failure-bonus} for the child gives
+$\langle\pi,H'\rangle\geq \sigma r/C$.
+
+\paragraph{Heavy probes.}
+Let $M_x=\max_{s\in S}(a_s-x_s)$ be the largest surplus at the
+child's returned price. At rank $z$ the return succeeds if
+$M_x\leq t_1(z)$. Since $t_1(z)$ is nonincreasing in $z$, the
+successful ranks form an initial interval of length $\lambda$.
+For the current component of $\pi$, realize each of the four slot
+draws by taking an independent uniform rank in $[0,1)$ and using
+the slot containing it. The probability that at least one of these
+ranks lies in the successful interval is exactly $1-(1-\lambda)^4$,
+even when the interval ends inside a slot. If a draw hits a successful
+rank, the corresponding bid has surplus $t_1>t_0$. All maximizing
+bids therefore have surplus at least $t_1$ and receive correct
+feedback by the preceding argument. Their utility is positive,
+so the expert gains $+1$. In all other cases its gain is at least
+$-1$. In the running example $\lambda=1/6$, and the
+remaining $1/75$ of ranks charges the reserve for the pivot
+$(b,+1)$ at depth zero. In general,
+the log gain under $\pi$ is at least
+\[
+ f(\lambda)=(1-(1-\lambda)^4)\ln(1+\eta)
+                    +(1-\lambda)^4\ln(1-\eta).
+\]
+For a failed rank $z$, let $\pi'(z)$ be the child measure at its
+chosen threshold. Coordinatewise,
+\[
+ \int_{\text{failed ranks}}\pi'(z)\,dz\ \leq\ \delta C\,\pi .
+\]
+For the child current component, fix a tuple and a pivot slot.
+The tuple probability grows by at most $\theta^4$, and the length
+of ranks selecting the pivot is at most its mass under $m_0$.
+The matching parent reserve at depth $l$ has mass $s_0$, giving
+the factor $\theta^4/s_0$. For a reserve with depth $j>l$, the
+descriptor is independent of the selected pivot. Its pointwise
+factor is at most $J\theta^5$, and the integration interval has
+length at most $\delta$. These contributions charge disjoint
+parent reserves. The integral is a finite sum over slot intervals.
+The failed ranks have total length $\delta-\lambda$. By the
+induction hypothesis at each failed rank and $H'\geq0$,
+\[
+ \langle\pi,H'\rangle
+ \geq (1-\lambda/\delta)\,\sigma r/C .
+\]
+The sum of this bound and $f(\lambda)$ is concave in $\lambda$.
+At $\lambda=0$ every pivot rank fails and the lower bound comes
+from the child's returned weight together with the worst possible
+local gain. At $\lambda=\delta$ every rank succeeds and the local
+gain bound suffices on its own. Concavity makes the smaller of these
+two endpoint bounds valid for every mixture of successes and failures.
+Its endpoint bounds are $\ln(1-\eta)+\sigma r/C$ and $f(\delta)$.
+Both exceed $\epsilon$, as verified below. The same lower bound
+holds for a failed light probe, whose parent log gain is at least
+$\ln(1-\eta)$.
+
+\paragraph{Induction.}
+The multiplier for a single probe in~\eqref{eq:recombine} satisfies
+\[
+ (1-\chi)(1+\eta g_e)+\chi u'_e
+ \ \geq\ (1-\chi)(1+\eta g_e)(1+\chi u'_e/K).
+\]
+The ratio $u_e$ is the product of these multipliers over the $T$
+probes. Take logarithms, sum over probes, and use
+$H_e\geq \ln u_e-\ln(K/\chi)$. The $\ln(1-\chi)$ term costs at most
+$A\chi/(1-\chi)$ per probe after averaging. A majority of
+successful light children would make the median meet the node
+threshold in every signed coordinate. At failure, more than half
+the probes therefore belong to the union of the heavy probes and
+the failed light probes. Each of these contributes at least
+$\epsilon$ before the splitting cost. Each successful light
+probe contributes a nonnegative amount. Thus
+\[
+ \langle\pi,H\rangle
+ \geq T\bigl(\epsilon/2-A\chi/(1-\chi)\bigr)-A\ln(K/\chi)
+ >\sigma T .
+\]
+This proves~\eqref{eq:failure-bonus} for every reachable
+assignment by induction.
+
+For the numerical bounds, let $q=(1-\delta)^4$ and use the
+rational lower bounds $\ln(1+\eta)\geq a_+$ and
+$\ln(1-\eta)\geq -a_-$, where
+\[
+ a_+=\eta-\eta^2/2+\eta^3/3-\eta^4/4,\qquad
+ a_-=\eta+\eta^2/2+\frac{\eta^3}{3(1-\eta)}.
+\]
+The alternating series and the geometric tail bound give these
+inequalities. Substitution of the listed fractions gives
+\begin{align*}
+ (1-q)a_+-qa_- &>\epsilon,\\
+ \sigma r/C-a_- &>\epsilon,\\
+ r\bigl(\epsilon/2-A\chi/(1-\chi)-\sigma\bigr)
+      &> A(15\cdot347/500+\eta).
+\end{align*}
+The last right-hand side exceeds $A\ln(K/\chi)$ by
+$\ln K\leq\eta$ and $\ln2<347/500$. The latter inequality follows
+by truncating the exponential series at degree six.
+For the three displayed comparisons, the differences of the
+left- and right-hand sides exceed $10^{-7}$, $10^{-4}$, and
+$2\cdot 10^{-2}$, respectively. All three checks compare
+rational numbers.
+\end{proof}
+
+\subsection{Success with exact market queries}
+\label{sec:exact-wealth}
+
+\begin{corollary}[Success with the full market]
+\label{cor:exact-market-success}
+Suppose each proposal is half-integral and its full market
+objective is within $\xi=1/(400P)$ of the infimum. The returned
+root price meets every demand of each consistent hypothesis.
+\end{corollary}
+
+\begin{proof}
+Appendix~\ref{sec:price-computation} gives the price computation.
+At a half-integral price and history,
+all utilities are half-integral. Along a step of size $1/4$ in
+direction $v$, the difference between two utilities changes by at
+most $1/2$. An option initially below the maximum can at most tie
+at the end without exceeding the initially maximizing options.
+Hence
+\begin{equation}
+ \Phi(y+v/4)=\Phi(y)-\frac14\frac{\sum_e w_e g_e}{\sum_e w_e}.
+ \label{eq:finite-step}
+\end{equation}
+The normalized gain is at most $4\xi=1/(100P)$ for every feedback.
+View all active weights and suspended shares as one total.
+Splitting and merging merely transfer weight. Applying parent
+gains can increase the total by a factor at most $1+1/(100P)$
+per probe, since the retained share has the same normalized
+weights as the proposal. Thus the total remains below $2E_*$.
+At the root $u_e\leq2E_*$ and $\chi/K<1/2$, so
+$\langle\pi,H\rangle\leq A\ln(1+E_*)<\sigma r_0$.
+This contradicts Lemma~\ref{lem:failure-bonus} if the root fails.
+The root threshold is zero, so its return meets all demands of
+the fixed consistent hypothesis. The argument applies to every
+consistent hypothesis, including the one in
+Section~\ref{sec:sign-reduction}.
+\end{proof}

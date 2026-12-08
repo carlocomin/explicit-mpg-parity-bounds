@@ -1,0 +1,338 @@
+\section{Maintaining the exact market}
+\label{sec:market}
+
+Even for four fixed slots there are $(2R+1)^4$ possible bid tuples.
+The operation bound allows a polynomial in the bit length of $R$,
+so enumerating the tuples is too expensive. We store together the
+tuples whose five options (four bids and abstention) have had the same
+comparison outcomes at every proposal where the group was active.
+These experts start with equal weights and receive identical updates.
+Their common weight can therefore be stored once. The tuples in one
+such class form the integer points of a cell in four dimensions.
+In a pivot group the four coordinates are differences from the pivot
+bid, so several original tuples may occupy the same point.
+
+During price optimization we evaluate many trial prices before choosing
+one proposal. A trial needs the objective $\Phi(y)$ and a subgradient,
+a vector $g$ satisfying $\Phi(z)\geq\Phi(y)+\langle g,z-y\rangle$
+at every price $z$. This gives a slope even at a tie, where a derivative
+may fail to exist. Where a
+trial comparison cuts a cell, we compute the contributions of its parts
+temporarily. A chosen proposal also determines future weight updates,
+so its comparisons subdivide the stored cells permanently. In each group
+there are $O(P^4)$ records over the run and $O(P^3)$ cells touched
+per plane, counting equality faces. The range queries on the
+representatives have a separate $\widetilde O(P^3)$ bound.
+Together these give $\widetilde O(Q(P^3+L)+N)$ operations per
+objective and subgradient query, where $Q=O(N^5(D+1))$ is the
+number of groups. We also obtain this bound for maintenance per probe
+after amortization. This means the total maintenance cost is bounded by the
+number of probes times the stated bound. Trial queries, the geometry
+of price optimization, and oracle feedback are charged separately.
+
+\subsection{Groups, cells, and integer moments}
+\label{sec:cell-count}
+
+A group fixes the ordered four bid slots and, when there is a
+pivot, its slot and depth. In a zero-threshold group the four
+coordinates $x_i$ are the bids. In a pivot group put
+$x_i=b_i-b_{\mathrm{pivot}}$. Once the historical pivot price is
+fixed, the utility of option $i$ has the form $x_i+c_i(y)$ with
+$c_i(y)$ affine in the trial price (a linear function plus a constant).
+The outside option has
+$x_0=c_0(y)=0$. Thus the five utilities depend only on $x$ and all
+experts with that same $x$ are updated identically. The number of
+experts represented by $x$ in a pivot group is
+\begin{equation}
+ M(x)=\max\{0,\,2R+1-\max_{0\leq i\leq4}x_i+\min_{0\leq i\leq4}x_i\}.
+ \label{eq:multiplicity}
+\end{equation}
+Indeed the common pivot bid and the four resulting bids must all
+belong to $[-R,R]$. Intersecting these five integer intervals for
+the pivot bid gives~\eqref{eq:multiplicity}. The zero-threshold
+group has multiplicity one on $[-R,R]^4$.
+
+The support is the set of points of positive multiplicity. For either
+group it is a bounded set of integer points described by difference
+constraints, inequalities of the form $x_i-x_j\leq c$, with $x_0=0$.
+In particular, pivot support requires
+$\max_i x_i-\min_i x_i\leq 2R$. Pairwise utility comparisons insert
+planes $x_i-x_j=c$ in the ten directions $0\leq i<j\leq4$.
+Partition the group's integer support according to strict signs
+and equalities at all actual proposal comparisons encountered so
+far. The partition of real space by these planes is their arrangement.
+A face consists of the points with a particular sign (below, on, or
+above) for every plane. Including equality gives faces of lower
+dimension as well. A cell consists of the integer points of one face
+that belong to the support.
+Keep the tightest integer lower and upper bounds in each
+direction. This uses a constant number of constraints per cell.
+The same representation serves for temporary restrictions.
+All integer cutoffs needed for a new comparison can be computed
+once per group in $O(L)$ comparisons, by binary search over the
+bounded projection range. The strict and weak cases use distinct
+cutoffs when the boundary is integral.
+
+For a cell $C$, store the five entries of a column $b(C)$
+consisting of its unweighted multiplicity and the four first
+moments, with every point counted $M(x)$ times in pivot groups.
+The first entry counts experts and entry $j+1$ sums their $j$th
+coordinates. These entries suffice because, wherever option $j$ wins,
+each expert contributes the affine utility $x_j+c_j(y)$ before
+weighting. Its sum is the $j$th coordinate sum plus $c_j(y)$
+times the count. The outside option contributes zero.
+An integer representative and the extrema of each projection
+can also be computed in constant arithmetic. Indeed difference
+constraints are equivalent to inequalities
+$x_i\leq x_j+c$ along directed edges. A negative cycle certifies
+infeasibility, and a shortest-path potential shifted so that
+$x_0=0$ gives an integer representative otherwise. For the
+maximum of $x_i-x_j$, shortest paths from $j$ give a feasible
+potential attaining the upper bound. The support includes
+finite bounds on all coordinates, so the relevant distances
+are finite. Minima follow by exchanging $i$ and $j$.
+
+\paragraph{Computing the moments.}
+Partition pivot support by the attaining maximum and minimum
+in~\eqref{eq:multiplicity}, breaking ties by index. These
+restrictions are again difference constraints. The summand on
+each part is a polynomial of constant degree. To eliminate a
+coordinate, list its lower and upper bounds. Each is zero or
+another coordinate plus an integer constant, where a constant
+bound uses $x_0$ as its other coordinate. Partition the remaining
+coordinates by which of these bounds attain the largest lower
+and smallest upper bound. Compare these bounds to impose
+nonemptiness and distinguish ties by index. The resulting
+constraints are still differences. Sum the polynomial over the
+inclusive integer interval using a polynomial discrete
+antiderivative. Its degree increases by at most one. After four
+eliminations, the number of terms and their degrees are bounded
+by absolute constants. The calculations use integer cutoffs
+and exact rational arithmetic of polynomial bit length.
+
+\subsection{The weight vector on a cell}
+
+At current depth $l$, store one vector $a(C)$ of length $D+1$
+per cell. Its $l$th component is the active per-expert weight,
+and components with indices less than $l$ are the retained shares of
+suspended ancestors. Components with indices greater than $l$ are zero until a child is
+called. At root initialization the active component is one.
+Every expert represented by a cell has the same vector, since
+all permanent utility comparisons agree there.
+
+On choosing a proposal, insert its comparison planes in the
+groups that bid. Each new cell inherits the entire weight vector
+of its parent cell. Apply a uniform linear map to set the
+retained and child components to $(1-\chi)a_l$ and $\chi a_l$,
+respectively, from the old active component. The child's maps act
+on components $l+1$ and above. Further splits continue copying all
+suspended components, so the retained share at depth $l$ is still
+$(1-\chi)a_l$ on return, with $a_l$ taken before the split.
+Use the child's price to obtain feedback and apply
+the factor $1+\eta g_e$ to component $l$ on each gain region.
+To find these regions, order the five options by increasing
+feedback gain and then index, and choose the first maximizing
+option in that order. Each option region is a conjunction of at
+most four strict or weak comparisons. The parent comparison
+planes have already been inserted, so the representative's gain
+is valid on the whole cell. Finally, a uniform map adds the
+child component to the active one and sets the child component
+to zero. This implements~\eqref{eq:recombine}.
+
+\subsection{A tree for region queries and linear maps}
+\label{sec:region-tree}
+
+First consider a static set of $s$ distinct integer representatives
+in four dimensions. We construct a tree in $\widetilde O(s)$
+operations. It visits $\widetilde O(s^{3/4})$ nodes to process a
+conjunction of a constant number of comparison halfspaces.
+It supports both sums and region updates with that traversal. For
+example, a comparison $x_1-x_2<c$ accepts all the points of a node
+if their largest difference is below $c$. If their smallest difference
+is at least $c$, the node can be skipped. Only nodes straddling the
+boundary require a closer look. The construction below bounds how
+many such nodes a single boundary can meet.
+
+At a node containing $h<2^{16}$ points, use a leaf that scans them.
+Otherwise put $q=\lfloor h^{1/16}\rfloor\geq2$ and $k=\lceil h/q\rceil$.
+In each of the ten directions sort projections and put planes at
+the projections of the points of ranks $k,2k,\ldots<h$.
+Coalesce duplicate levels. The open slabs consist of points whose
+projection lies strictly between successive levels, below the first,
+or above the last. Each open slab has at most $k$ points. Equality with a
+level is a separate part. The arrangement has $O(q^4)$ faces
+in all dimensions. Form a child for each face containing
+points by sorting the tuple of slab or equality identifiers of
+each point. Equality levels in all four directions $(0,i)$ fix
+all four coordinates, so such a child contains a single point.
+Every other child lies in an open slab in some coordinate direction
+and therefore contains at most $k<h$ points. Since
+$k=O(h^{15/16})$, we have $k\leq h^{31/32}$ for sufficiently large $h$.
+The depth is $O(1+\log_2\log_2(s+2))$, and sorting at all nodes
+costs $\widetilde O(s)$ since each level has disjoint point sets.
+Integer powering and comparisons suffice to calculate $q$ and $k$.
+
+For each query, write the integerized halfspace tests with
+half-integer boundaries, for example $x_i-x_j<c+1/2$ for the
+integer cutoff $c$. No point lies on a query boundary, and any
+parallel partition plane has a different offset. Minima and maxima
+of the projections certify inclusion in all tests or exclusion
+by one test in constant time at a node. A child needing further
+descent has points on both sides of some query boundary. For
+one boundary, each such child face intersects the plane of the
+boundary in its relative interior. Restricting the $O(q)$
+partition planes to this three-dimensional plane gives
+$O(q^3)$ such children. They all lie in the same open slab
+of the corresponding direction, so the sum of their sizes is
+at most $k$. With a constant number of boundaries, the mixed
+children have sizes $h_i$ satisfying
+\[
+ \sum_{\mathrm{mixed}} h_i^{3/4}
+ \leq O(q^3)^{1/4}O(h/q)^{3/4}=O(h^{3/4}).
+\]
+The inequality is H\"older's inequality, bounding the sum of the
+$3/4$ powers by the $3/4$ power of the total size times the $1/4$
+power of the number of children. Inspecting the $O(q^4)$ children costs
+$O(h^{1/4})$. Iterating
+the inequality multiplies the bound by at most a constant at
+each level. Since the depth is logarithmic in $\log_2(s+2)$,
+this adds only a polylogarithmic factor to $s^{3/4}$.
+
+At each node store the aggregate $\sum_C a(C)b(C)^{\mathsf T}$
+over its representatives. To apply a linear map on a wholly
+included node, left-multiply its aggregate and compose the map
+into a pending map for its descendants. Push that map when
+descending, and recompute an updated parent's aggregate by
+addition. Uniform maps act directly at the root. All matrices
+have dimensions polynomial in $D=O(\log_2(N+1))$. Store each
+sibling list in a balanced binary tree so that a lookup or
+deletion of one record pushes maps along only a polylogarithmic
+path. For a regional traversal, scanning the sibling list still
+costs linear time in its size. This implements both regional
+operations within the stated bound.
+
+\subsection{Online subdivisions and exact queries}
+\label{sec:market-report}
+
+To insert or query a plane $x_i-x_j=c$, report cells whose recorded
+integer extrema satisfy
+\[
+ \min_C(x_i-x_j)\leq c\leq\max_C(x_i-x_j).
+\]
+A reported cell either has an integer point on the plane or
+has integer points straddling it. The segment between two such
+points lies within the corresponding historical relative face
+and meets the new plane. Distinct reported cells induce distinct
+sign faces of the historical arrangement restricted to that
+plane. Thus there are $O(P^3)$ reports for one plane. The count
+includes coincident planes and lower-dimensional faces. Here we
+use the elementary arrangement bound $O(t^a)$ for all faces
+of $t\geq1$ planes in fixed dimension $a$. It follows by induction
+on dimension and insertion, since the faces affected by a new
+plane correspond to faces of the old arrangement restricted
+to that plane, and each generates only a constant number of
+new faces.
+
+On permanent insertion, remove each affected record and insert
+its nonempty refinements with the inherited vector. A cell
+strictly on one side at every integer point needs no update.
+The omitted inequality is redundant on its integer set, so that
+set is still precisely the intersection of the support with a
+single sign face of all historical planes. Each of the $P$ proposals
+inserts at most ten planes per group. Each plane reports $O(P^3)$
+cells, and each reported cell produces at most three records, one
+for each sign. Including the initial record, this gives $O(P^4)$
+insertions per group over the entire run.
+
+Maintain a collection of the static trees of
+Section~\ref{sec:region-tree}, one for each occupied capacity
+$2^j$. On insertion, build a singleton and merge equal
+capacities as in a binary counter. The new capacity is the sum
+of the old ones, and the rebuilt tree contains their live
+records with current weights, obtained by pushing pending maps.
+Deletion between rebuilds zeros the leaf and marks it dead. The
+capacity counts insertions, including deleted records. The total
+capacity built at each level over the run is $O(P^4)$ per group,
+which gives $\widetilde O(P^4)$ total construction and
+$\widetilde O(P^3)$ work per regional traversal across the
+$O(\log_2(P+2))$ trees.
+
+In each static tree also keep a two-dimensional reporting index
+for each projection, on the pair of its minimum and maximum
+for every cell. Sort by minimum in a balanced binary tree and
+at each node build a binary tree sorted by maximum. Tie keys
+include record identifiers. Counts in the second trees track
+live records and are decremented along the appropriate paths
+on deletion. The test on the minimum decomposes into
+logarithmically many canonical subtrees. In their second trees
+use the test on the maximum to report the live leaves, pruning
+zero counts. The build, deletion, and lookup overhead is
+polylogarithmic per stored or reported record, and these indexes
+are rebuilt with the static tree.
+
+For an objective query at $y$, first classify representatives
+by their maximizing option, using a fixed tie order. The
+aggregate on each option region supplies the weighted count
+and weighted first moments of the records classified there.
+These give the sum of the corresponding affine utilities and
+their slopes as functions of $y$. Report the cells touched by the
+trial comparison planes and deduplicate them. For each such cell
+$C$, use its record identifier to look up its current weight
+$a_l(C)$, pushing pending maps along the access path in
+polylogarithmic time. With this weight, subtract the representative
+contribution and add the contributions of the temporary subcells
+using their exact moments. The integer cutoffs are
+already known. In an unreported cell every comparison has a
+fixed sign and the representative's option is valid throughout.
+In a corrected cell the chosen option maximizes on its own
+part, including at ties. The resulting affine function touches
+the market objective at $y$ and is a global lower bound, so its
+slope is a subgradient. Only four signed slots per group can
+contribute to the common length-$N$ accumulator. Normalize
+using the active weight count over all groups, including the
+ones with zero utility.
+
+\paragraph{Running example.}
+Consider the group with four slots $(a,+1),(b,+1),(c,+1),(b,-1)$
+and pivot $(a,+1)$ at depth zero. For relative bids
+$x=(0,1,0,0)$ the pivot bid can be any integer in $[-R,R-1]$,
+so $M(x)=2R$. On entry to the first child, this group has one
+cell and weight vector $(1-\chi,\chi,0,\ldots,0)$, since it
+was inactive at the root. The comparison between its first
+two bids cuts at $x_1-x_2=p_a-p_b$. At a trial with $p_a=p_b$,
+the exact query corrects the representative's contribution
+by computing moments on the parts below, at, and above zero,
+with any further comparisons imposed in the same way. If the
+trial becomes the proposal, each new cell inherits the entire
+weight vector and gets its own moments. For this plane alone,
+the counter has four insertion slots and three live records.
+For a region requiring $x_1-x_2>0$, the tree skips nodes with
+projection maximum at most zero and takes the whole aggregate
+when the minimum is positive. After the recursive return it
+multiplies the retained component in each option region by
+its gain factor.
+
+The same procedure counts the exact active weight of integer
+points satisfying a conjunction of a constant number of
+comparison halfspaces. Classify each representative by the
+conjunction, then correct the touched cells by temporary
+subdivision. Equalities are pairs of weak inequalities. Once the
+cutoffs are known, a count costs $\widetilde O(P^3)$ per group.
+Together these procedures prove the costs stated at the start
+of Section~\ref{sec:market}.
+
+\paragraph{Bit lengths.}
+Use powers of a fixed integer divisible by the denominators of
+$\chi$ and $\eta$ as common denominators for weights and
+pending maps. Along any update path the composed maps contain
+each chronological elementary update at most once. Their
+denominators therefore have $O(P)$ bits. A product of $O(P)$
+elementary maps of bounded norm has entries of magnitude
+$2^{O(P)}$. The global weight bound in
+Section~\ref{sec:exact-wealth} gives numerators of $O(P+L)$ bits
+for the exact version, including the fixed-degree moments and
+their sums. For the sampled version,
+Section~\ref{sec:sample-wealth} gives the corresponding bound.
+Geometric records consist of constant lists of bounded integer
+projections. Trial cutoffs and price arithmetic are treated in
+Appendix~\ref{sec:price-computation}.

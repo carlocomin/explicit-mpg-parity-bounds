@@ -1,0 +1,66 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\title{Explicit Strongly Polynomial Bounds for\texorpdfstring{\\}{ }%
+ Mean-Payoff and Parity Games}
+\author{Carlo Comin}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We give explicit strongly polynomial bounds for finite deterministic
+turn-based games on $n$ vertices and $m$ directed edges. For integer-reward
+mean-payoff games, $O(m+n^{183})$ arithmetic operations suffice to compute
+all values and optimal positional strategies for both players. For parity
+games with $d$ distinct priorities, $O(m+n^{159}(d+1)^4)$ operations
+suffice to compute both winning regions and positional winning
+strategies. The worst-case parity bound is $O(m+n^{163})$. Intermediate
+numbers have bit length polynomial in the binary input length.
+We refine OpenAI's
+recursive search for the game values under discounting. At each trial
+the algorithm compares the proposed values with those obtained by
+looking one move ahead. The signs of the differences guide the search.
+A market of weighted predictions selects each proposal.
+We bound the number of trials by analyzing each recursive return at
+several thresholds. To reduce the cost per trial, we maintain the
+market weights across recursive calls and select each new trial vector
+using a deterministic weighted sample.
+The exposition of the search and the proofs of the game bounds are
+self-contained, using standard results on positional determinacy,
+lattice reduction, and the ellipsoid method.
+\end{abstract}
+
+\input{sections/introduction}
+\input{sections/preliminaries}
+\input{sections/reductions}
+\input{sections/search}
+\input{sections/markets}
+\input{sections/bounds}
+
+\appendix
+\input{sections/appendix-compression}
+\input{sections/appendix-prices}
+\input{sections/appendix-sampling}
+
+\section*{Acknowledgments}
+The author used OpenAI's GPT-6.2 models to explore algorithmic
+refinements, develop and check proof arguments, prepare verification scripts,
+and draft and edit the manuscript. The author assumes responsibility for all
+content.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

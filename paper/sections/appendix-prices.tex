@@ -1,0 +1,188 @@
+\section{Computing half-integral price proposals}
+\label{sec:price-computation}
+
+We compute a half-integral price within additive error $\xi$ of
+the minimum of the normalized market objective in $O(N^2L)$ objective
+and subgradient queries and $O(N^6L^2)$ other operations. The exact
+implementation uses $\xi=1/(400P)$ and the sampled implementation
+uses $\xi=2^{-24}$. In both cases $\log_2(1/\xi)=O(L)$.
+
+The market objective can have a corner where two bids tie. At a trial
+price $x$ we use a subgradient, a vector $g$ satisfying
+$\Phi(y)\geq\Phi(x)+\langle g,y-x\rangle$ for every $y$.
+Thus every price with a smaller objective lies on the side
+$\langle g,y-x\rangle\leq0$. The ellipsoid procedure uses these
+inequalities to find a good real price. The final rounding step uses
+the form of the bids to preserve the objective bound at a half-integral
+price, as the recursion requires.
+
+\subsection{A box containing a minimizer}
+
+Each expert contributes the maximum of finitely many affine
+utilities. Thus the objective is piecewise affine. It is convex because on a segment its graph lies at or below the chord joining its endpoint
+values. It is coercive, meaning that $\Phi(y)\to\infty$ as
+$\|y\|_\infty\to\infty$,
+because for each coordinate the zero-threshold groups repeating
+each of its two signs have positive total weight. Their
+contributions grow in the corresponding opposite price
+directions. Thus the set of minimizers is a nonempty bounded
+polyhedron (an intersection of finitely many closed halfspaces).
+Choose an extreme minimizer $y^*$, one that lies in the interior
+of no segment joining two distinct minimizers. The point
+$(y^*,\Phi(y^*))$ is a vertex of the epigraph, the set of points
+$(y,z)$ with $z\geq\Phi(y)$. Indeed, any convex
+decomposition of that point in the epigraph would use minimizers
+at the same height.
+
+At this vertex, the equations of tied maximizing options
+have full rank in the price coordinates. A nonzero direction
+preserving all these ties would leave every maximum affine on a
+short line segment through the vertex, contradicting extremality.
+A tie between two bids has the form $y_i=\pm y_j+c$ with integer
+$c$ of absolute value at most $2R$. A tie with the outside
+option fixes a price to an integer, or to a signed history
+price plus an integer of absolute value at most $2R$. This
+description holds for sample representatives, since they are
+integer points in the original group support.
+
+Along a spanning tree of the signed equations, each price is
+$\pm z+c'$ for a representative coordinate $z$, with
+$|c'|\leq2NR$. Full rank supplies an additional equation in
+each component. It either fixes a price by a tie with zero
+utility or fixes $2z$ to an integer of absolute value
+$O(NR)$. In the first case \(z\) is half-integral because the
+history is half-integral. In both cases all prices in the
+component are half-integral. These explicit bounds place an
+optimal vertex at distance at least one from the boundary
+of the sup norm box of radius
+\[
+ B_0=\max\{1,\max_{\mathrm{history}}\|y\|_\infty\}
+                       +10(N+1)(R+1),
+\]
+using $1$ as the first term for empty history. The procedure
+below chooses proposals of sup norm at most $B_0+1/2$, so along
+the tree $B_0=O((D+1)(N+1)(R+1))$.
+
+\subsection{An approximately minimizing price}
+
+The normalized objective is $1$-Lipschitz in the sup norm, meaning
+$|\Phi(x)-\Phi(y)|\leq\|x-y\|_\infty$. The same inequality holds
+with the Euclidean norm on the right. A central cut keeps the half
+of the current ellipsoid on one side of a plane through its center.
+Start from the Euclidean
+ball of radius $NB_0$ centered at the origin. At a center
+inside the box use the subgradient central cut. A zero
+subgradient certifies optimality. At a center outside the box
+use a coordinate central cut that keeps the box. Retain the
+best center in the box found so far. If every such center
+has objective more than $\xi$ above the optimum, all cuts
+keep the ball of radius $\xi/2$ about the interior minimizer.
+
+For $N\geq2$, use the central-cut ellipsoid update
+\cite[Section~3.2]{groetschelLovaszSchrijver1988}. For center
+$c$, positive definite shape $M$, and nonzero cut normal $g$,
+the current ellipsoid consists of the $x$ with
+$(x-c)^{\mathsf T}M^{-1}(x-c)\leq1$. The ideal update is
+\begin{align*}
+ c'&=c-\frac{Mg}{(N+1)\sqrt{g^{\mathsf T}Mg}},\\
+ M'&=\frac{N^2}{N^2-1}
+       \left(M-\frac{2Mgg^{\mathsf T}M}{(N+1)g^{\mathsf T}Mg}\right).
+\end{align*}
+In unit-ball coordinates with the cut at first coordinate
+zero, the new parallel radius is $N/(N+1)$ and the transverse
+radius is $N/\sqrt{N^2-1}$. A point with first coordinate
+$u\in[-1,0]$ in the unit ball has squared norm in the new
+ellipsoid at most $1+2(N+1)(u^2+u)/N^2\leq1$.
+The volume factor from the two radii is at most
+$\exp(-1/(2(N+1)))$.
+The rounded implementation below has volume factor at most
+$\exp(-1/(4(N+1)))$. Choose an integer $T$ strictly larger
+than $4N(N+1)\ln(2NB_0/\xi)$ by finding an upper bound on the
+logarithm by doubling. If the ball of radius $\xi/2$ were
+retained for $T$ cuts, its volume would exceed the final
+ellipsoid volume. Thus $O(N^2L)$ cuts suffice. For $N=1$ the
+same argument uses intervals and their exact midpoints.
+
+\paragraph{Finite precision.}
+Normalize $g$ exactly by its sup norm. Put
+$\epsilon_M=1/(100N^2)$ and $\lambda=2^{-2(T+1)}$.
+The ideal shapes satisfy
+\[
+ (N/(N+1))^2 M\ \preceq\ M'\ \preceq\ (N^2/(N^2-1))M ,
+\]
+where $\preceq$ denotes positive semidefinite order. Round
+the center to within Euclidean error $\epsilon_M\sqrt\lambda$.
+Round the entries of $M'$ symmetrically to error at most
+$\epsilon_M\lambda/N$, then enlarge the result by $1+4\epsilon_M$.
+At step $k\leq T$, the lower shape inequality and $N\geq2$
+give $M'\succeq (NB_0)^2(4/9)^k I\succeq\lambda I$, provided
+each preceding rounded shape dominates its ideal update.
+Before enlargement the rounded
+shape is between $(1-\epsilon_M)M'$ and $(1+\epsilon_M)M'$
+by the row-sum bound on the rounding error. The enlargement
+contains the ideal ellipsoid about the displaced center, since
+the center error is at most $\epsilon_M$ in the $M'$ metric
+and $(1+4\epsilon_M)(1-\epsilon_M)\geq(1+\epsilon_M)^2$.
+The new shape is at most $(1+6\epsilon_M)M'$ and inflates
+volume by at most $\exp(3N\epsilon_M)$. This gives the stated
+rounded volume decrease. The new shape dominates $M'$, closing
+the induction. It is also at most $2M$, giving the upper bound
+$U_M=2^T(NB_0)^2$ on the eigenvalues.
+
+With $s=\sqrt\lambda$ we have $\sqrt{g^{\mathsf T}Mg}\geq s$
+and $\|Mg\|_2\leq U_M\sqrt N$. Approximate the square root
+by comparisons of squares on a dyadic grid of spacing at most
+$\min(s/2,\epsilon_M s^3/(8NU_M))$. An error $\Delta_s$ in
+the square root changes its reciprocal by at most
+$2|\Delta_s|/s^2$. The resulting displacement in the center
+is at most $\epsilon_M s/2$. Round each center entry to
+error at most $\epsilon_M s/(4N)$ to meet the required
+Euclidean error. The cut geometry uses $O(T+L)$ bits of
+precision. Each scalar rounding takes $O(T+L)$ operations
+by bounded binary search, so the geometry uses
+$O(TN^2(T+L))=O(N^6L^2)$ operations. Cut normals are exact
+rationals of polynomial bit length from the market. The
+exact formulas at one iteration have polynomial bit length
+and the rounded geometry resets its precision at each iteration.
+
+\subsection{Half-integral rounding}
+
+At a tie, the objective depends on a relation between two prices.
+For example, the tie $p_a+p_b=1$ in the calculation below could be
+lost if the coordinates were rounded independently. We use one common
+shift $u$ for every coordinate. Let $x$ be the best center found by
+the ellipsoid procedure.
+For $0\leq u<1$ define
+\[
+ y_i(u)=\tfrac12\bigl(\lfloor x_i+u\rfloor-\lfloor -x_i+u\rfloor\bigr).
+\]
+This map is odd in $x_i$, lies between its adjacent
+half-integers, and has expectation $x_i$ for uniform $u$.
+For signed coordinates $a,b$, the two floor differences
+$\lfloor a+u\rfloor-\lfloor b+u\rfloor$ and
+$\lfloor-b+u\rfloor-\lfloor-a+u\rfloor$ both lie in
+$[\lfloor a-b\rfloor,\lceil a-b\rceil]$. Thus the difference
+of rounded signed prices lies in the same interval. A tie
+between bids compares such a difference to an integer, and a
+comparison with the outside option uses a half-integer
+threshold for one signed price. In either case a maximizing
+option at $x$ remains maximizing after rounding. Its affine
+utility therefore gives the value at every $y(u)$. Taking
+expectations gives $\mathbb E[\Phi(y(u))]=\Phi(x)$.
+Try one $u$ in every open interval between the $O(N)$
+breakpoints of the floors and choose the best resulting price.
+The resulting price $y$ is half-integral and satisfies
+$\|y-x\|_\infty\leq1/2$ and $\Phi(y)\leq\Phi(x)$. The needed floor
+values can be found by $O(L)$ comparisons per coordinate.
+The rounding itself is within the geometry budget, and its
+$O(N)$ further objective queries fit the query budget.
+
+In the running example, use the same four slots as in the
+market-index example, now with threshold zero and bids
+$(1,-2,-2,0)$. At the trial $p=(1/4,3/4,0)$ the bids at
+$(a,+1)$ and $(b,-1)$ tie for maximum utility. Their
+respective slopes $(-1,0,0)$ and $(0,1,0)$ are both valid
+contributions to the market subgradient used in a central cut.
+For $u=1/8$ the rounding gives $(1/2,1/2,0)$, and for $u=1/2$
+it gives $(0,1,0)$. Both rounded vectors preserve $p_a+p_b=1$,
+so the two bids remain tied.
