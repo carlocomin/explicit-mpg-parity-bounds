@@ -100,7 +100,7 @@ binary encoding. We use this compressed vector in the example.
 \subsection{Reduction of parity games}
 \label{sec:parity-reduction}
 
-We use a signed-power encoding of priorities~\cite[Section~3]{jurdzinski1998}.
+We use a signed-power encoding of priorities~\cite[Theorem~4]{jurdzinski1998}.
 Let $r(u)\in\{0,\ldots,d-1\}$ be the rank of $\kappa(u)$ among the
 distinct priorities in increasing order. Set $B=2n+1$ and assign each
 edge $(u,v)$ the reward
@@ -202,26 +202,27 @@ the gap between two distinct cycle means.
 
 \begin{lemma}[Exact recovery at finite precision]
 \label{lem:discount-recovery}
-Suppose $\|x-v^*\|_\infty\leq e$ for
+Suppose $x\in[-1,1]^n$ and $\|x-v^*\|_\infty\leq e$ for
 $0<e\leq t/(16n^2U)$. Choosing an extremizing edge in each row of
 $F(x)$ gives optimal positional strategies for the mean-payoff game
 with rewards $w'$.
 \end{lemma}
 
 \begin{proof}
-Under any positional pair, the prefix and simple cycle together have
-length at most $n$. If $\mu$ is the normalized cycle mean, every
-partial sum of $r_j-\mu$ has absolute value at most $4n$. Complete
-periods sum to zero, and each summand in the prefix and the residual
-period has absolute value at most two. Summation by parts gives
+Under any positional pair, let $p$ be the length of the transient
+prefix and $q$ the length of the simple cycle, so $p+q\leq n$.
+Let $\mu$ be the normalized cycle mean. In any partial sum of
+$r_j-\mu$, complete traversals of the cycle contribute zero. At most
+$p+q-1\leq n-1$ terms remain, each of absolute value at most two.
+Summation by parts gives
 \[
  \left|t\sum_{j\geq0}\beta^j(r_j-\mu)\right|
  =\left|t^2\sum_{k\geq1}\beta^{k-1}
                   \sum_{j=0}^{k-1}(r_j-\mu)\right|
- \leq 4nt.
+ \leq 2(n-1)t.
 \]
 Both payoffs admit optimal positional strategies, so taking the
-minima and maxima over positional pairs gives the same $4nt$ bound
+minima and maxima over positional pairs gives the same bound
 on the difference of the value vectors. This reasoning also applies
 when either player's positional strategy is fixed.
 
@@ -236,11 +237,11 @@ Let $v'$ be the fixed point of $F'$. The triangle inequality gives
  \leq \beta\|v'-v^*\|_\infty+\|F'(v^*)-v^*\|_\infty.
 \]
 Hence $\|v'-v^*\|_\infty\leq 2\beta e/(1-\beta)\leq 2e/t$.
-Comparing the unrestricted mean-payoff value with the unrestricted
-discounted value costs at most $4nt$ in each coordinate. Fixing the
-strategy changes the discounted value by at most $2e/t$, and the
-comparison in the restricted arena adds at most $4nt$. The
-mean-payoff loss is thus at most $8nt+2e/t\leq 1/(4n^2U)$.
+The discounted and mean-payoff values differ by at most $2(n-1)t$
+in each coordinate, both in the original arena and in the restricted
+arena. Fixing the strategy changes the discounted value by at most
+$2e/t$. The mean-payoff loss is thus at most
+$4(n-1)t+2e/t\leq 1/(4n^2U)$.
 Both mean-payoff values are normalized simple-cycle means by
 positional determinacy. For cycles of lengths $q,q'\leq n$ and
 integer reward sums $a,a'$, their difference is

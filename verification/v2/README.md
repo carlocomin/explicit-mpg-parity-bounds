@@ -6,14 +6,14 @@ Corollary 3 uses the correctness and implementation results of Hajiaghayi and Mi
 
 ## Reproducing the numerical bounds
 
-Use Python 3.10 or later. Set the argument `CERTIFICATES` to the directory `certificates/transport` in the pinned checkout. The ten upstream code and data files used in the audit matched the Git blob hashes at that revision. Run `check.py`, `envelopes/check.py`, and `suffix.py` from the upstream directory for the authors' local parameters, schedules, and grouped bound. [Pinned upstream certificates](https://github.com/TlatoaniHJ/linear-programming-bounds/tree/b6f6c24dd3f952138e9f69201a2da9f3c676c293/certificates/transport)
+Use Python 3.10 or later. Both programs below read three data files from the pinned revision. Set `CERTIFICATES` to the directory containing `adaptive_rows`, `envelopes/rows`, and `lp_schedule`. To verify the authors' local parameters, schedules, and grouped bound as well, run their `check.py`, `envelopes/check.py`, and `suffix.py` as documented in the upstream checkout. The ten upstream code and data files used in the audit matched the Git blob hashes at that revision. [Pinned upstream certificates](https://github.com/TlatoaniHJ/linear-programming-bounds/tree/b6f6c24dd3f952138e9f69201a2da9f3c676c293/certificates/transport)
 
 ```text
 python check_mpg_schedule.py CERTIFICATES
 python check_mpg_intervals.py CERTIFICATES
 ```
 
-The first program checks the breakpoints and crossings of the two history estimates with rational arithmetic. The table shows its largest exponents for one MPG search, rounded to six decimal places for display.
+The first program checks the breakpoints and crossings of the two history estimates with rational arithmetic. It bounds each logarithm by a rational partial sum and a geometric bound on the tail. The table shows its largest exponents for one MPG search, rounded to six decimal places for display.
 
 | Cost | Exponent |
 |---|---:|

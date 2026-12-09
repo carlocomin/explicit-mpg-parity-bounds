@@ -2,18 +2,18 @@
 
 Run python check_mpg_schedule.py PATH/TO/certificates/transport in a checkout
 of https://github.com/TlatoaniHJ/linear-programming-bounds at commit
-b6f6c24dd3f952138e9f69201a2da9f3c676c293. Run the authors' check.py
-and envelopes/check.py there to verify the local inequalities.
+b6f6c24dd3f952138e9f69201a2da9f3c676c293. This check reads only
+adaptive_rows, envelopes/rows and lp_schedule.
 """
 
 import argparse
 from bisect import bisect_right
 from dataclasses import dataclass
 from fractions import Fraction as F
+from functools import cache
 from itertools import accumulate, pairwise
 from math import ceil, floor
 from pathlib import Path
-import sys
 
 
 @dataclass(frozen=True)
@@ -24,7 +24,38 @@ class Run:
     boost: F
 
 
-def load_runs(folder, log):
+def unit_log_bounds(x):
+    """Enclose ln(x) for 1 <= x <= 2 by summing the odd-power series."""
+    assert 1 <= x <= 2
+    t = F(x - 1, x + 1)
+    square = t * t
+    power = t
+    lower = F(0)
+    terms = 24
+    for j in range(terms):
+        lower += 2 * power / (2 * j + 1)
+        power *= square
+    # Bound the remaining positive terms by a geometric series.
+    tail = 2 * power / ((2 * terms + 1) * (1 - square))
+    return lower, lower + tail
+
+
+LOG_TWO = unit_log_bounds(F(2))
+
+
+@cache
+def log_bounds(x):
+    """Write a positive rational as 2**k times a number in [1, 2)."""
+    assert x > 0
+    k = x.numerator.bit_length() - x.denominator.bit_length()
+    if x < F(2) ** k:
+        k -= 1
+    lower, upper = unit_log_bounds(x / (F(2) ** k))
+    shifts = (k * LOG_TWO[0], k * LOG_TWO[1])
+    return lower + min(shifts), upper + max(shifts)
+
+
+def load_runs(folder, log=log_bounds):
     rows = {}
     for name in ("adaptive_rows", "envelopes/rows"):
         for line in (folder / name).read_text().splitlines():
@@ -131,7 +162,4 @@ def check(schedule):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("certificates", type=Path)
-    folder = parser.parse_args().certificates.resolve()
-    sys.path.insert(0, str(folder))
-    from rank_check import log  # rational outward enclosures from HM
-    check(load_runs(folder, log))
+    check(load_runs(parser.parse_args().certificates))
