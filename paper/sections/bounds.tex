@@ -211,7 +211,10 @@ below $60.70$, as is the separate LP exponent $P_f+16$. Subtracting
 two from the first three bounds gives a strict upper bound of
 $58.70$ for the game. With their conservatively rounded parameters
 the largest history-update exponent is $58.699493\ldots$, attained
-within the thirty-ninth block. Each Bellman evaluation scans the
+within the thirty-ninth block. The script \texttt{check\_mpg\_schedule.py}
+in the repository's \texttt{verification/v2} directory reproduces this
+peak~\cite{comin2026verification}.
+Each Bellman evaluation scans the
 arena in $O(m+n)=O(n^2)$ operations, so all signs together cost
 $\widetilde O(n^{P_f+6})$. This exponent is below $50.70$ because
 $P_f+16<60.70$. Compression costs $O(n^{40})$. The strict margins
