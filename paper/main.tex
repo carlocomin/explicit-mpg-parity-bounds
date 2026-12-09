@@ -22,24 +22,28 @@
 \begin{abstract}
 We give explicit strongly polynomial bounds for finite deterministic
 turn-based games on $n$ vertices and $m$ directed edges. For integer-reward
-mean-payoff games, $O(m+n^{183})$ arithmetic operations suffice to compute
+mean-payoff games, $O(m+n^{175})$ arithmetic operations suffice to compute
 all values and optimal positional strategies for both players. For parity
 games with $d$ distinct priorities, $O(m+n^{159}(d+1)^4)$ operations
 suffice to compute both winning regions and positional winning
 strategies. The worst-case parity bound is $O(m+n^{163})$. Intermediate
 numbers have bit length polynomial in the binary input length.
-We refine OpenAI's
-recursive search for the game values under discounting. At each trial
-the algorithm compares the proposed values with those obtained by
-looking one move ahead. The signs of the differences guide the search.
-A market of weighted predictions selects each proposal.
-We bound the number of trials by analyzing each recursive return at
-several thresholds. To reduce the cost per trial, we maintain the
-market weights across recursive calls and select each new trial vector
-using a deterministic weighted sample.
-The exposition of the search and the proofs of the game bounds are
-self-contained, using standard results on positional determinacy,
-lattice reduction, and the ellipsoid method.
+We first approximate the values of a discounted game, in which
+successive rewards receive geometrically decreasing weights.
+One move of lookahead at the approximate values then gives exact
+strategies for the original game. To find the approximation we refine
+OpenAI's recursive price search. A market of weighted predictions
+selects trial values, and the signs of the one-move corrections guide
+the search. We bound the number of trials by testing the same
+recursive return at several thresholds. We reduce the work per trial
+by maintaining the weights across calls and choosing prices from a
+deterministic weighted sample.
+We give self-contained proofs of these bounds using standard results
+on positional determinacy, lattice reduction, and the ellipsoid method.
+We also derive stronger bounds using the search algorithms and
+certified parameter inequalities of Hajiaghayi and Mittal. Their price search gives
+$O(m+n^{58.70})$ operations for mean-payoff games, and their fixed-point
+algorithm gives $O(m+n^{40}(d+1))$ for parity games.
 \end{abstract}
 
 \input{sections/introduction}
@@ -54,13 +58,16 @@ lattice reduction, and the ellipsoid method.
 \input{sections/appendix-prices}
 \input{sections/appendix-sampling}
 
+\begin{samepage}
 \section*{Acknowledgments}
 The author used OpenAI's GPT-6.2 models to explore algorithmic
 refinements, develop and check proof arguments, prepare verification scripts,
 and draft and edit the manuscript. The author used Anthropic's Claude
 Opus-5.5 and Google's Gemini 4 Neon for independent checks of the
-results and their proofs. The author has verified the results and proofs
-and takes full responsibility for the content of this manuscript.
+results and proofs in the first version. The author verified the
+results and proofs of that version and takes full responsibility
+for the content of this manuscript.\par
+\end{samepage}
 
 \bibliographystyle{plain}
 \bibliography{references}

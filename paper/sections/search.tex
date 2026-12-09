@@ -33,8 +33,10 @@ four slots $s_1,\ldots,s_4$ with integer bids $b_1,\ldots,b_4$ in
 $[-R,R]$. Repetition is allowed. It either
 has threshold zero or specifies an additional pivot slot, its bid
 in $[-R,R]$, and a depth $j$. The second type bids only at depths
-greater than $j$. Its threshold is the guessed surplus of its
-pivot at the historical price at depth $j$. If an expert bids with
+greater than $j$. For pivot slot $s$ with bid $b$ and historical
+price $p$ at depth $j$, the threshold is $b-p_s$. Thus a bid
+has positive utility only when its surplus exceeds this earlier
+pivot surplus. If an expert bids with
 threshold $\tau$, its utilities at a price $y$ are
 \[
  b_i-\tau-y_{s_i}\quad(1\leq i\leq4),\qquad 0.
@@ -51,15 +53,12 @@ $hv_i$ and the outside option has gain zero. The gain $g_e$ used
 in the update is the least gain among the expert's maximizing
 options.
 
-A hypothesis describes what would count as a solution. An expert
-instead predicts feedback from just four bids. For example, an expert
-that selects $(i,-1)$ alone as its best option gains one if the
-feedback calls for a decrease at $i$ and loses one if it calls for an
-increase. The market uses the predictions of many such experts to
-choose a proposal. It seeks a price near the minimum of $\Phi$,
-where moving prices in any feedback direction can reduce the objective
-only slightly. Equation~\eqref{eq:finite-step} will translate this
-fact into a bound on the experts' aggregate gain.
+For example, an expert whose unique best option is $(i,-1)$ gains
+one if feedback calls for a decrease at $i$ and loses one if it
+calls for an increase. The market chooses a price near the minimum
+of $\Phi$. A step in any feedback direction can then reduce $\Phi$
+only slightly. Equation~\eqref{eq:finite-step} turns this observation
+into a bound on the aggregate gain.
 
 The root starts with weight one on every expert. An internal node
 performs its probes sequentially. In one probe it uses the current
@@ -87,21 +86,31 @@ children, returns the coordinatewise median
 of its history and its incoming weights. All medians have odd
 length, so their values are half-integral.
 
-Two parameters determine the query exponent. The depth must be
-large enough for the leaf median to succeed, and the number of probes
-at each internal node must be large enough for a failed return to
-force substantial weight growth. We specify both parameters here and
-prove these two properties below.
+Why can this recursion find a vector meeting unknown demands? Fix
+one consistent hypothesis after the search has run. The proof tracks
+a distribution on its slots along each path. A slot on which a leaf's
+median fails would have gained more mass than the entire distribution.
+At an internal node the proof tracks experts whose bids agree with the
+hypothesis. A failing median forces a large weighted return from these
+experts. At the root this would exceed the growth permitted by the
+choice of prices. Depth controls the first argument and the number
+of probes per node controls the second.
 The proof multiplies a fraction $\delta=9/50$ of the slot mass by $B=4$
 before renormalizing. Put $Z=1+(B-1)\delta$, $\theta=B/Z$,
-$\alpha=\sqrt B/Z=100/77$, and $K=1+\eta$. The analysis uses
-reserve parameters $s_0=31/40$ and $J=11/4$, and the bounds
-$\epsilon=4115/10^6$ and $\sigma=996/10^6$.
+$\alpha=\sqrt B/Z=100/77$, and $K=1+\eta$. The proof sets aside mass for experts that may become active later.
+Its initial reserve coefficient is $s_0=31/40$ and its decay factor
+per future level is $1/J$, with $J=11/4$. The proof will distinguish
+two types of probe. At a failed node a strict majority of its probes
+must each contribute at least $\epsilon=4115/10^6$ before the cost
+of splitting weights. The resulting target for the node is
+$\sigma=996/10^6$ per probe.
 Define
 \[
  A=1+\frac{s_0J}{J-1},\qquad
  C=\max\left\{\theta^4,\frac{\theta^4}{s_0\delta},J\theta^5\right\}.
 \]
+Here $A$ bounds the total mass assigned by the proof and $C$ bounds
+how much of a parent's mass is needed to account for a child's.
 The leaf depth $D$ is the least positive odd integer with
 $\alpha^D>2N$. Each nonroot internal node has $r=23401$ probes.
 The possible pivot depths are $0,\ldots,D-1$. There are
@@ -129,8 +138,10 @@ weights and prices in the run are now fixed. Thresholds,
 distributions, and pivots in the following argument are assigned
 for the analysis. The algorithm itself never sees them.
 
-At the root use threshold zero and the uniform distribution on
-$S$. At a node with threshold $t_0$ and distribution $m_0$, lay out
+A threshold comes with a \emph{descriptor} recording its origin,
+either the initial value zero or the pivot slot, its true demand,
+and the depth at which its surplus was measured. At the root use
+threshold zero and the uniform distribution on $S$. At a node with threshold $t_0$ and distribution $m_0$, lay out
 the slots as consecutive intervals of lengths $m_0(s)$ in
 $[0,1)$, ordered by decreasing surplus at the current proposal.
 Fix a rule for breaking surplus ties. Multiply the first
@@ -142,8 +153,7 @@ $\delta$. Its child keeps the threshold and its descriptor.
 Otherwise the probe is \emph{heavy}. Choose any rank
 $z\in[0,\delta)$ and take the slot whose interval contains it
 as the pivot. Its surplus is the child threshold $t_1>t_0$.
-The child descriptor records this slot, its true demand, and the
-depth of the parent proposal.
+The child records this pivot in its descriptor.
 The distribution $m_1$ is independent of the selected pivot.
 
 A \emph{legal assignment} at a node consists of its threshold,
@@ -152,11 +162,12 @@ along the path from the root, with any permitted choice of rank
 at each heavy probe. The root descriptor is zero.
 
 A price succeeds at a threshold when every surplus is at most
-that threshold. On a given signed coordinate this is a one-sided
-bound on the price. If the median violates the bound, a strict majority
-of the prices must violate
-that same bound on that same coordinate. Every slot strictly above an assigned child
-threshold at the parent proposal receives the full boost. If a
+that threshold. If a median violates this one-sided bound on some
+signed coordinate, a strict majority of its entries violate the
+same bound on that coordinate. Every slot strictly above the child
+threshold at the parent proposal receives the full boost. In a light
+probe all such slots fit in the first $\delta$ of the mass. In a
+heavy probe they all precede the selected pivot rank. If a
 leaf's returned median failed, one signed slot would exceed its
 final threshold in more than half of the proposals in its
 history. Thresholds are nondecreasing along a legal path, and
@@ -169,8 +180,8 @@ every legally reachable assignment.
 \paragraph{Running example.}
 The fixed-point hypothesis has six slots, each of root mass $1/6$.
 Let $A_i=a_{i,+1}$ be its demand for the positive slot of vertex
-$i$. Consider a proposal $y$ and a price $x$ returned by an
-internal child for which
+$i$. To illustrate a single probe, suppose its proposal $y$ and
+its internal child's return $x$ have the following surpluses.
 \[
 \begin{array}{c|ccc}
  & (a,+1)&(b,+1)&(c,+1)\\ \hline
@@ -195,40 +206,39 @@ A slot with positive surplus above the assigned final threshold
 at the leaf median would have been fully boosted at least four
 times. Its mass would be at least $4^4/(6Z^7)>1$.
 
-At depth $l$ form a nonnegative measure $\pi$ on the experts.
-This measure depends on the hypothesis and the chosen thresholds.
-The algorithm updates its own weights $w_e$ by~\eqref{eq:recombine}.
-The current component of $\pi$ has mass one and samples four independent
-slots from $m_0$, using their true demands and the current
-threshold descriptor. The descriptor is either zero or a past
-pivot slot, its true demand, and its depth. For each
+At depth $l$ the proof assigns each expert a coefficient $\pi_e\geq0$.
+These coefficients form a finite measure. They let us take weighted
+sums over experts whose bids agree with the fixed hypothesis.
+The algorithm has its own weights $w_e$, updated by~\eqref{eq:recombine}.
+To assign the first unit of mass in $\pi$, draw four slots independently
+from $m_0$, use their true demands as bids, and give the resulting
+expert the current threshold descriptor. A tuple $(s_1,\ldots,s_4)$
+therefore receives mass $\prod_{i=1}^4 m_0(s_i)$. A later heavy
+probe may change the descriptor. To account for experts with those
+future descriptors, set aside the following reserves. For each
 $j=l,\ldots,D-1$ add a reserve of mass $s_0J^{l-j}$, independently
 sampling four slots and one pivot from $m_0$ with true demands
 and pivot depth $j$. These experts are inactive at depth $l$.
 The total mass is at most $A$.
 
 For each expert let $u_e$ be the ratio of returned to incoming
-weight at a node, and put $H_e=\ln(1+\chi u_e/K)$. Write $H'$ for
+weight at a node. Define its \emph{bonus} $H_e=\ln(1+\chi u_e/K)$.
+Logarithms turn the successive weight multipliers into a sum over
+probes. The added one makes the bonus nonnegative even for an expert
+that loses weight. Write $H'$ for
 the child bonuses at a probe and $\langle\pi,H\rangle=\sum_e\pi_eH_e$.
 
-In the running example the child runs once. Its returned price has
-largest surplus $3$, so it meets threshold $4$ and fails at threshold
-$2$. The proof can use both facts because the pivot rank selects the
-threshold against which we test the return after its price and weights
-are fixed. Success at $4$ certifies correct feedback for the parent's
-highest-surplus slot. Failure at $2$ lets us apply the induction
-hypothesis to the weights returned by that same child. Averaging over
-pivot ranks combines these contributions. The lemma shows that a node
-whose median fails must return a weighted bonus of at least $\sigma T$.
-At the root, the upper bound on total market weight makes a bonus
-that large impossible.
+In the example, the same child return succeeds at $4$ and fails at
+$2$. The first fact certifies feedback on the highest-surplus slot.
+The second lets us apply an induction hypothesis to the child's
+weights. The pivot selects which fact to use after the return is
+fixed. Averaging over pivot ranks combines the two bounds.
 
 \begin{lemma}[Weight return at a failed node]
 \label{lem:failure-bonus}
-In a run of the stated recursion with half-integral proposals,
-fix a consistent hypothesis. For every legal assignment at an
-internal node with $T$ probes, if its returned price fails at
-the assigned threshold, then
+Fix a consistent hypothesis in a run with half-integral proposals.
+For any legal assignment at an internal node with $T$ probes, failure
+of the returned price at the assigned threshold implies
 \begin{equation}
  \langle\pi,H\rangle\geq \sigma T.
  \label{eq:failure-bonus}
@@ -251,9 +261,12 @@ child succeeds, every maximizing bid of a current expert receives
 a nonnegative gain, including a possible tie with the outside
 option. The weighted log gain at the parent is nonnegative.
 If the child fails, it is internal. Its current measure is
-dominated by $\theta^4$ times the parent current measure and its
-reserves by $J\theta^5$ times the matching parent reserves.
-Equation~\eqref{eq:failure-bonus} for the child gives
+bounded expert by expert by $\theta^4$ times the parent current
+measure, since each of four slot probabilities grows by at most
+$\theta$. A reserve also draws a pivot, and its prefactor grows by
+$J$ on descent, giving $J\theta^5$ for the matching reserves.
+Since both factors are at most $C$ and $H'\geq0$,
+equation~\eqref{eq:failure-bonus} for the child gives
 $\langle\pi,H'\rangle\geq \sigma r/C$.
 
 \paragraph{Heavy probes.}
@@ -291,7 +304,8 @@ the factor $\theta^4/s_0$. For a reserve with depth $j>l$, the
 descriptor is independent of the selected pivot. Its pointwise
 factor is at most $J\theta^5$, and the integration interval has
 length at most $\delta$. These contributions charge disjoint
-parent reserves. The integral is a finite sum over slot intervals.
+parent reserves. The integral is a finite sum. Each child measure is weighted by the
+length of the interval of failed ranks that selects it.
 The failed ranks have total length $\delta-\lambda$. By the
 induction hypothesis at each failed rank and $H'\geq0$,
 \[
@@ -299,18 +313,18 @@ induction hypothesis at each failed rank and $H'\geq0$,
  \geq (1-\lambda/\delta)\,\sigma r/C .
 \]
 The sum of this bound and $f(\lambda)$ is concave in $\lambda$.
-At $\lambda=0$ every pivot rank fails and the lower bound comes
-from the child's returned weight together with the worst possible
-local gain. At $\lambda=\delta$ every rank succeeds and the local
-gain bound suffices on its own. Concavity makes the smaller of these
-two endpoint bounds valid for every mixture of successes and failures.
-Its endpoint bounds are $\ln(1-\eta)+\sigma r/C$ and $f(\delta)$.
+It therefore suffices to check the endpoints. At $\lambda=0$ all
+ranks fail, giving $\ln(1-\eta)+\sigma r/C$. At $\lambda=\delta$ all
+ranks succeed, giving $f(\delta)$.
 Both exceed $\epsilon$, as verified below. The same lower bound
 holds for a failed light probe, whose parent log gain is at least
 $\ln(1-\eta)$.
 
 \paragraph{Induction.}
-The multiplier for a single probe in~\eqref{eq:recombine} satisfies
+For one probe let $u'_e=w'_e/(\chi w_e)$ be the child's return
+divided by the weight it received. Dividing~\eqref{eq:recombine}
+by the parent's weight $w_e$ gives the multiplier on the left below.
+Since $(1-\chi)(1+\eta g_e)\leq K$, we have
 \[
  (1-\chi)(1+\eta g_e)+\chi u'_e
  \ \geq\ (1-\chi)(1+\eta g_e)(1+\chi u'_e/K).
@@ -374,7 +388,9 @@ all utilities are half-integral. Along a step of size $1/4$ in
 direction $v$, the difference between two utilities changes by at
 most $1/2$. An option initially below the maximum can at most tie
 at the end without exceeding the initially maximizing options.
-Hence
+Among initially tied options, the one with least gain loses the
+least utility along the step. Its utility therefore gives the new
+maximum. Summing over the experts gives
 \begin{equation}
  \Phi(y+v/4)=\Phi(y)-\frac14\frac{\sum_e w_e g_e}{\sum_e w_e}.
  \label{eq:finite-step}

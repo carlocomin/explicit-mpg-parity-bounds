@@ -1,37 +1,29 @@
 \section{Sampled price markets}
 \label{app:sampling}
 
-At each probe we construct one weighted sample and reuse it for
-all trial prices in the optimization. To see what the sample must
-preserve, fix a price at which two bids tie for the maximum. Even a
-small change that breaks the tie can change the expert's gain from
-$-1$ to $+1$ if the two bids have opposite gains. We therefore control
-the total weight of experts whose set of maximizing options can differ
-from that of their representative. This gives a gain bound even though
-the feedback will be known only after the child returns.
-Write $G_{\mathrm{true}}(y,v)$
-and $G_{\mathrm{sample}}(y,v)$ for the normalized gains at price $y$
-and feedback $v$ in the two markets. We bound their difference by
-$20/H$ uniformly over prices and feedback, where $H=2^{26}$.
-At the chosen half-integral proposal, the sample objective has
-error at most $\xi=2^{-24}$, giving
+At each probe one weighted sample serves all trial prices. Breaking a
+tie between two bids can change an expert's gain from $-1$ to $+1$.
+We therefore bound the mass of experts whose maximizing options differ
+from their representative's. For any price $y$ and feedback $v$ this
+bounds the difference between the normalized gains $G_{\rm true}(y,v)$
+and $G_{\rm sample}(y,v)$ by $20/H$, where $H=2^{26}$.
+For the sample objective $\Phi_{\rm sample}$, the optimizer chooses a
+half-integral $y$ with $\Phi_{\rm sample}(y)\leq\min_z\Phi_{\rm sample}(z)
++\xi$, where $\xi=2^{-24}$. Applying~\eqref{eq:finite-step} to the
+sample at that $y$ gives
 \[
  G_{\mathrm{true}}(y,v)
  \leq G_{\mathrm{sample}}(y,v)+20/H
  \leq 4\xi+20/H<\rho
  \qquad(\rho=2^{-20})
 \]
-for every $v$. The update uses each expert's exact gain in the
-full market. We first show how this gain bound ensures success,
-then construct the sample and count its operations.
+for every $v$, including the feedback returned later by the child.
+The weight update uses the exact gains in the full market.
 
 \subsection{Constant gain error and root success}
 \label{sec:sample-wealth}
 
-Suppose that every proposal has normalized gain at most
-$\rho=2^{-20}$ for every feedback. This section shows that the
-search still succeeds with the root branching specified in
-Section~\ref{sec:search}. Set $M=11/10$ and
+Suppose that every proposal satisfies this gain bound. Set $M=11/10$ and
 \[
  b=(1-\chi)\eta\rho+\chi(M-1).
 \]
@@ -49,7 +41,7 @@ At the root, each weight return ratio is at most
 $E_*(1+b)^{r_0}$. Its bonus is at most $\ln(1+E_*)+br_0$.
 The explicit constants give $Ab<\sigma/2$, and the root
 branching gives $A\ln(1+E_*)<\sigma r_0/2$. Consequently the
-root's averaged bonus is below $\sigma r_0$, contradicting
+root's weighted sum of bonuses is below $\sigma r_0$, contradicting
 failure by Lemma~\ref{lem:failure-bonus}. That lemma permits
 any half-integral proposals with the stated exact weight updates.
 This proves success
@@ -68,11 +60,13 @@ for all weights and their count and moment aggregates.
 
 At the start of one price optimization, fix an active group of
 mass $S_g$. Counts include multiplicity and current per-expert
-weight. In each of the ten projection directions
-$x_i-x_j$, take the smallest integer value whose cumulative
-weight is at least $kS_g/H$ for each $1\leq k<H$. Coalesce
-repeated levels and separate equality from each adjacent open
-slab. Every open slab has mass at most $S_g/H$, since otherwise
+weight. In each of the ten directions $x_i-x_j$, the cumulative weight at
+$h$ is the total weight of points with $x_i-x_j\leq h$. For
+$1\leq k<H$, let the $k$th quantile be the first integer $h$ at which
+this weight reaches $kS_g/H$. Several quantiles can coincide if
+many bids have the same difference. Use each distinct level once
+and keep its equality face separate from the open slabs on either
+side. Every open slab has mass at most $S_g/H$, since otherwise
 some positive multiple $kS_g/H$ would first be attained inside
 that slab. The claim includes the end slabs.
 
@@ -81,7 +75,7 @@ For each positive-mass face, choose a feasible integer
 representative by difference constraints and give it the
 entire true weight of that face. The number of faces depends
 only on $H$. With at most $10(H-1)$ planes in four dimensions,
-the arrangement bound of Section~\ref{sec:market-report} gives
+the arrangement bound of Section~\ref{sec:cell-count} gives
 $O(H^4)$ faces per group. Enumerating slab and equality tuples
 tests at most $(2H+1)^{10}$ tuples per group. These bounds give
 large constants when $H=2^{26}$, and the operation counts here
@@ -101,15 +95,10 @@ $[-1,1]$, so the total discrepancy is at most $20S_g/H$.
 Summing and normalizing gives a gain error of at most $20/H$,
 uniformly over prices and feedback vectors.
 
-Apply Appendix~\ref{sec:price-computation} to the sample with
-additive accuracy $\xi=2^{-24}$. Its utilities have the same
-half-integral structure. In particular every zero-threshold
-group repeating one signed slot has a positive-mass
-representative, so the coercivity and box arguments still
-apply. Equation~\eqref{eq:finite-step} bounds the normalized
-sample gain at the resulting half-integral proposal by $4\xi$.
-The true normalized gain is at most $4\xi+20/H<\rho$.
-The exact market still supplies all gains for actual updates.
+The representatives have integer bids, and every zero-threshold group
+repeating one signed slot retains positive mass. Thus the price box
+and rounding argument of Appendix~\ref{sec:price-computation} apply
+to the sample, giving the half-integral proposal used above.
 
 \subsection{Exact construction within the operation bound}
 \label{sec:sample-construction}
@@ -166,19 +155,20 @@ $F(h)$ is therefore polynomial of degree at most five between
 consecutive marks in the union of the buckets. Deleted marks
 only refine these intervals.
 
-The cost of locating a quantile has two parts. We first find the
-interval on which the cumulative count has one polynomial formula.
-Within that interval, each comparison can evaluate the polynomial
-directly without a query to the market index.
-
 For one mass target, binary-search the marks of every bucket,
-using exact weighted counts as comparisons. Include a sentinel
-below the minimum support value and one at the maximum. Let
-$u$ be the largest mark with count below the target, and $v$
-the smallest with count meeting it. They are consecutive in
-the union. On $[u,v-1]$ recover the cumulative polynomial from
-six integer evaluations by rational interpolation, or read
-all values if the interval is shorter. Search this interval
+using the cumulative count of the \emph{whole group} at each mark.
+Thus each bucket searches for the same crossing, even when the weights
+are distributed unevenly among buckets. Include a sentinel below the
+minimum support value and one at the maximum. Take the largest of
+the below-target marks found in the buckets
+and the smallest of their at-or-above-target marks, and call these
+$u$ and $v$. No bucket can have a mark strictly between them,
+so a single polynomial applies on the integers in $[u,v-1]$.
+A polynomial of degree at most five is determined by its values
+at six distinct integers. Evaluate the cumulative count at six
+such integers and recover the coefficients by solving the six
+linear equations over the rationals. If the interval contains
+fewer than six integers, read all its values. Search this interval
 using scalar polynomial evaluation and monotonicity of the
 true cumulative count. The first integer meeting the target
 is the quantile, or it is $v$ when every earlier integer falls
@@ -200,16 +190,11 @@ the cumulative weight is
 \[
  F(h)=\chi K^3\left(K^2-\frac{(K-1-h)(K-h)}{2}\right).
 \]
-The cumulative count crosses half the total mass at $0$.
-The sample therefore has a quantile plane at zero, with
-equality kept separate. The trial comparison $p_a=p_b$ is
-exact on every sample face in this direction. A comparison
-with its boundary strictly inside an open slab can change
-the chosen option there, on group mass at most $S_g/H$.
+The count crosses half the total mass at $0$, so the sample keeps
+the equality face $x_1=x_2$. Thus the trial comparison $p_a=p_b$
+is exact on every sample face in this direction.
 
-The constant number of targets per group gives
-$\widetilde O(Q(P^3+L))$ operations per sample, including
-amortized maintenance of the marks. An objective and subgradient
-query costs $O(Q+N)$ because each group contributes constantly
-many terms. These costs give Theorem~\ref{thm:sampled-market}
-by the calculation in Section~\ref{sec:counts}.
+With a constant number of targets per group, a sample costs
+$\widetilde O(Q(P^3+L))$ operations including mark maintenance
+amortized over probes. Its $O(Q)$ terms give $O(Q+N)$ per objective
+and subgradient query, as used in~\eqref{eq:sample-cost}.

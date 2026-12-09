@@ -1,6 +1,12 @@
 \section{Game reductions}
 \label{sec:reductions}
 
+Both reductions end with the same calculation. We choose bounded
+integer rewards, discount them, and find a sufficiently accurate
+value vector. The first two subsections explain which rewards to use.
+The last two show how accurate the vector must be and what information
+the graph supplies to the search.
+
 \subsection{Reward compression}
 
 For a simple directed cycle $C$, let
@@ -34,9 +40,11 @@ For any starting vertex and any
 pair of positional strategies, $f$ maps the payoff under $w$ to
 the payoff under $\widehat w$.
 
-By Theorem~\ref{thm:mean-payoff-determinacy}, fixing either player's
-positional strategy leaves a game in which the other player has a
-positional best response. Thus the value and the payoff guaranteed
+Fixing a positional strategy means deleting all the other outgoing
+edges at its player's vertices. Theorem~\ref{thm:mean-payoff-determinacy}
+applies to this smaller arena, so the opponent has a positional
+best response, one that achieves the opponent's optimal payoff.
+Thus the value and the payoff guaranteed
 by each positional strategy are obtained by taking minima and maxima
 over positional strategies. Since $f$ commutes with these extrema,
 a strategy guarantees the value at every vertex under $w$ exactly
@@ -57,8 +65,8 @@ $\|a\|_1\leq 2n^2$.
 \begin{lemma}[Reward compression]
 \label{lem:reward-compression}
 Let $w\colon E\to\mathbb Z$ be a reward function on an $n$-vertex
-arena. In $O(n^{22})$ arithmetic operations, we can compute
-$\widehat w\colon E\to\mathbb Z$ with $O(n^6)$ bits per reward such that
+arena. In $O(n^{40})$ arithmetic operations, we can compute
+$\widehat w\colon E\to\mathbb Z$ with $O(n^4)$ bits per reward such that
 \[
   \operatorname{sgn}\langle w,a\rangle
   = \operatorname{sgn}\langle \widehat w,a\rangle
@@ -72,8 +80,9 @@ input length.
 The compression lemma applies to all short integer vectors at once.
 In particular, its algorithm can preserve the order of all cycle means
 without listing the cycles of the arena.
-Appendix~\ref{app:compression} gives the construction and its operation
-count.
+Appendix~\ref{app:compression} proves the required case of the
+compression theorem of Hajiaghayi and Mittal~\cite[Theorem~8.2]{hajiaghayiMittal2026}
+and bounds the arithmetic cost of constructing the rewards.
 
 By Lemmas~\ref{lem:cycle-mean-order} and~\ref{lem:reward-compression},
 optimal positional strategies for $\widehat w$ are also optimal for $w$.
@@ -83,9 +92,9 @@ in $O(n)$ arithmetic operations by traversing the successor graph,
 computing each cycle mean with the original rewards, and assigning
 that mean to every vertex that reaches the cycle.
 
-In the running example, dividing the rewards by $M$ preserves
+In the running example, dividing the rewards by $M_0$ preserves
 cycle-mean order, including ties. It gives a valid compression
-to the rewards in the displayed table even if $M$ has a long
+to the rewards in the displayed table even if $M_0$ has a long
 binary encoding. We use this compressed vector in the example.
 
 \subsection{Reduction of parity games}
@@ -125,8 +134,8 @@ uses $O(m+n\log_2(n+1))$ operations and $O(d\log_2(n+1))$ bits per
 reward. We use these rewards directly in the discounted computation.
 
 On the same arena, assign priorities $0,1,2$ to $a,b,c$.
-The three outgoing rewards in the encoded game, one for each
-source, are $1,-7,49$. The cycle $a\to b\to a$ has total reward
+Every edge leaving $a$, $b$, or $c$ has reward $1$, $-7$, or
+$49$, respectively. The cycle $a\to b\to a$ has total reward
 $-6$ and largest priority $1$. Even can stay at $a$ or $c$, and
 Odd can stay at $b$. The winning regions are therefore
 $\{a,c\}$ and $\{b\}$, respectively.
@@ -136,8 +145,8 @@ $\{a,c\}$ and $\{b\}$, respectively.
 
 Let $w'$ denote either the compressed rewards or the rewards from the
 parity encoding. Set $U=\max(1,\|w'\|_\infty)$ and $r_{ij}=w'(i,j)/U$.
-Choose a positive dyadic $t$ within a factor two of $1/(64n^3U)$ from
-below, and put $\beta=1-t$. The normalized discounted payoff of a play
+Choose a power of two $t$ with $1/(128n^3U)<t\leq1/(64n^3U)$
+and put $\beta=1-t$. The normalized discounted payoff of a play
 is $t\sum_{j\geq 0}\beta^j r_j$, where $r_j$ is its reward at step $j$.
 Define $F\colon[-1,1]^n\to[-1,1]^n$ by
 \[
@@ -149,8 +158,13 @@ at Min vertices. Each edge score consists of the first reward and a
 discounted estimate of the value at the next vertex. Changing that
 estimate by at most $h$ changes every edge score by at most $\beta h$.
 Taking a maximum or a minimum preserves this bound, so $F$ is a
-$\beta$-contraction in the sup norm.
-Its fixed point $v^*$ is the discounted value vector. To see this,
+$\beta$-contraction in the sup norm. Consequently $F$ has a unique
+fixed point $v^*$. Indeed, starting from zero and iterating $F$, the
+distances between successive iterates decrease at least geometrically.
+The iterates therefore converge in the closed cube, and continuity
+gives a fixed point. Two fixed points at distance $d$ would satisfy
+$d\leq\beta d$, forcing $d=0$.
+This fixed point is the discounted value vector. To see this,
 fix the maximizing edges at $v^*$. At every step against any Min
 strategy, the immediate normalized reward plus the discounted next
 component of $v^*$ is at least the current component. Summing these
@@ -177,7 +191,7 @@ $v_b^*$, the loop gives $t/2+\beta v_b^*>v_b^*$, and the edge
 to $c$ gives $t/2+\beta$, which is greater still. The recovery
 lemma makes these choices optimal for the compressed mean-payoff
 game. Evaluating their cycles with the original rewards gives
-$(M,M,4M)$.
+$(M_0,M_0,4M_0)$.
 
 There are two sources of error when extracting a strategy. Discounting
 gives extra weight to the finite path before play reaches a cycle.
@@ -211,32 +225,38 @@ minima and maxima over positional pairs gives the same $4nt$ bound
 on the difference of the value vectors. This reasoning also applies
 when either player's positional strategy is fixed.
 
-Hold one of the chosen strategies fixed and let $F'$ be the
-restricted Bellman map. Its residual at $v^*$ is at most $2\beta e$:
-the chosen edge extremizes at $x$, and moving from $x$ to $v^*$
-changes each edge score by at most $\beta e$. The restricted fixed
-point is therefore within $2\beta e/(1-\beta)\leq 2e/t$ of $v^*$.
+Fix either player's chosen edges and let $F'$ be the restricted
+Bellman map. Each retained choice attains its row extremum at $x$,
+so $F'(x)=F(x)$ even if several edges tie. Both maps are
+$\beta$-contractions. Comparing them first at $x$ and then at $v^*$
+gives $\|F'(v^*)-v^*\|_\infty\leq 2\beta e$, since $F(v^*)=v^*$.
+Let $v'$ be the fixed point of $F'$. The triangle inequality gives
+\[
+ \|v'-v^*\|_\infty
+ \leq \beta\|v'-v^*\|_\infty+\|F'(v^*)-v^*\|_\infty.
+\]
+Hence $\|v'-v^*\|_\infty\leq 2\beta e/(1-\beta)\leq 2e/t$.
 Comparing the unrestricted mean-payoff value with the unrestricted
 discounted value costs at most $4nt$ in each coordinate. Fixing the
 strategy changes the discounted value by at most $2e/t$, and the
 comparison in the restricted arena adds at most $4nt$. The
 mean-payoff loss is thus at most $8nt+2e/t\leq 1/(4n^2U)$.
-The unrestricted and restricted mean-payoff
-values are normalized simple-cycle means by positional determinacy.
-Distinct such means differ by at least $1/(n^2U)$, since their
-denominators before normalization are at most $n$. The loss is
-zero. The argument applies to either chosen strategy and every
-starting vertex.
+Both mean-payoff values are normalized simple-cycle means by
+positional determinacy. For cycles of lengths $q,q'\leq n$ and
+integer reward sums $a,a'$, their difference is
+$(aq'-a'q)/(Uqq')$. A nonzero difference has magnitude at least
+$1/(Un^2)$, greater than the loss bound. The chosen strategy therefore
+achieves the value at every vertex, for either choice of player.
 \end{proof}
 
 \subsection{A sign oracle for the fixed point}
 \label{sec:sign-reduction}
 
-Take a positive dyadic $e$ within a factor two of $t/(16n^2U)$ from
-below. Write $N=n$, set $\Delta=te/16$, and take
+Choose a power of two $e$ with $t/(32n^2U)<e\leq t/(16n^2U)$. Write $N=n$, set $\Delta=te/16$, and take
 $R=\lceil 2/\Delta\rceil$. For a price vector $p\in\mathbb R^N$ put
-$z=\Delta p$. Extend $F$ to all of $\mathbb R^N$ by clipping its
-input to the cube. Return the signs of $F_i(z)-z_i$, resolving
+$z=\Delta p$. Extend $F$ to all of $\mathbb R^N$ by replacing each
+input coordinate below $-1$ by $-1$ and each above $1$ by $1$.
+This clipping cannot increase distances. Return the signs of $F_i(z)-z_i$, resolving
 zero by a fixed sign. This evaluation costs $O(m+n)$ operations.
 
 The oracle sees $F(z)-z$, while the accuracy requirement concerns
@@ -263,8 +283,9 @@ $a_{i,h}-hp_i$, and the floor gives
 If $(i,h)$ maximizes the surplus and its surplus is nonnegative,
 then $u=h(v_i^*-z_i)\geq e/2$. Comparing this slot's upper bound
 with the lower bound for a slot attaining $\|v^*-z\|_\infty$
-gives $\|v^*-z\|_\infty\leq u+\Delta$. Since the
-extended map is still a $\beta$-contraction,
+gives $\|v^*-z\|_\infty\leq u+\Delta$. Thus the maximizing slot's signed
+error is within one grid step of the largest error. The extended map
+is still a $\beta$-contraction, and $tu\geq te/2=8\Delta$, giving
 \[
  h(F_i(z)-z_i)\ \geq\ u-\beta(u+\Delta)\ \geq\ 7\Delta>0.
 \]
@@ -293,6 +314,6 @@ The price search uses the parameter
 $L=1+\lceil\log_2(NR+2)\rceil=O(\log_2(n+1)+\log_2(2U))$.
 The dyadic $t,e$ and the integer $R$ can be obtained by doubling
 and comparisons in $O(L)$ operations. Reward compression gives
-$L=O(n^6)$, and the parity encoding gives
+$L=O(n^4)$, and the parity encoding gives
 $L=O((d+1)\log_2(n+1))$. All oracle outputs can be computed exactly
 on the rational prices used below.

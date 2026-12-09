@@ -12,23 +12,21 @@ such class form the integer points of a cell in four dimensions.
 In a pivot group the four coordinates are differences from the pivot
 bid, so several original tuples may occupy the same point.
 
-During price optimization we evaluate many trial prices before choosing
-one proposal. A trial needs the objective $\Phi(y)$ and a subgradient,
-a vector $g$ satisfying $\Phi(z)\geq\Phi(y)+\langle g,z-y\rangle$
-at every price $z$. This gives a slope even at a tie, where a derivative
-may fail to exist. Where a
-trial comparison cuts a cell, we compute the contributions of its parts
-temporarily. A chosen proposal also determines future weight updates,
-so its comparisons subdivide the stored cells permanently. In each group
-there are $O(P^4)$ records over the run and $O(P^3)$ cells touched
-per plane, counting equality faces. The range queries on the
-representatives have a separate $\widetilde O(P^3)$ bound.
-Together these give $\widetilde O(Q(P^3+L)+N)$ operations per
-objective and subgradient query, where $Q=O(N^5(D+1))$ is the
-number of groups. We also obtain this bound for maintenance per probe
-after amortization. This means the total maintenance cost is bounded by the
-number of probes times the stated bound. Trial queries, the geometry
-of price optimization, and oracle feedback are charged separately.
+Computing a proposal requires many trial prices. At a trial $y$ we
+need the objective $\Phi(y)$ and a \emph{subgradient}, a vector $g$
+with $\Phi(z)\geq\Phi(y)+\langle g,z-y\rangle$ for every $z$.
+This gives a supporting slope even at a tie. A trial comparison may
+split a cell temporarily to evaluate the objective. Only comparisons
+at a chosen proposal split it permanently, since they determine
+future weight updates.
+
+There are $Q=O(N^5(D+1))$ groups. We will show that each collects
+$O(P^4)$ records over the run and that one comparison plane touches
+$O(P^3)$ cells. Summing over the other cells by their representatives
+also costs $\widetilde O(P^3)$ per group. This gives
+$\widetilde O(Q(P^3+L)+N)$ operations per query and the same
+amortized cost for maintenance per probe, meaning the bound holds
+after summing maintenance over all probes.
 
 \subsection{Groups, cells, and integer moments}
 \label{sec:cell-count}
@@ -64,14 +62,21 @@ far. The partition of real space by these planes is their arrangement.
 A face consists of the points with a particular sign (below, on, or
 above) for every plane. Including equality gives faces of lower
 dimension as well. A cell consists of the integer points of one face
-that belong to the support.
+that belong to the support. We will use the elementary bound
+$O(t^a)$ on the number of faces of $t\geq1$ planes in fixed dimension
+$a$. Inserting a plane splits only faces it intersects. The pieces on
+the new plane form an arrangement in dimension $a-1$. Each piece
+creates at most two additional faces, so summing the dimension-$a-1$
+bound over the $t$ insertions gives the claim, starting from a point
+in dimension zero.
 Keep the tightest integer lower and upper bounds in each
 direction. This uses a constant number of constraints per cell.
 The same representation serves for temporary restrictions.
 All integer cutoffs needed for a new comparison can be computed
 once per group in $O(L)$ comparisons, by binary search over the
-bounded projection range. The strict and weak cases use distinct
-cutoffs when the boundary is integral.
+bounded projection range. For an integer difference $t$, the tests
+$t<c$ and $t\leq c$ mean $t\leq\lceil c\rceil-1$ and
+$t\leq\lfloor c\rfloor$, respectively. This keeps ties exact.
 
 For a cell $C$, store the five entries of a column $b(C)$
 consisting of its unweighted multiplicity and the four first
@@ -83,14 +88,16 @@ weighting. Its sum is the $j$th coordinate sum plus $c_j(y)$
 times the count. The outside option contributes zero.
 An integer representative and the extrema of each projection
 can also be computed in constant arithmetic. Indeed difference
-constraints are equivalent to inequalities
-$x_i\leq x_j+c$ along directed edges. A negative cycle certifies
-infeasibility, and a shortest-path potential shifted so that
-$x_0=0$ gives an integer representative otherwise. For the
-maximum of $x_i-x_j$, shortest paths from $j$ give a feasible
-potential attaining the upper bound. The support includes
-finite bounds on all coordinates, so the relevant distances
-are finite. Minima follow by exchanging $i$ and $j$.
+constraints define a graph on the five indices. For each
+$x_i\leq x_j+c$, give the edge $j\to i$ length $c$. Adding the
+inequalities along a path from $j$ to $i$ bounds $x_i-x_j$ by its
+length. A cycle of negative length would bound zero by a negative number.
+Otherwise let $d_i$ be the shortest distance
+from a fixed $j$ to $i$. These distances are finite because the
+support supplies upper and lower bounds on each coordinate.
+The triangle inequalities $d_i\leq d_k+c$ make $x_i=d_i-d_0$
+an integer representative, and $x_i-x_j=d_i$ attains the shortest
+path bound. Exchanging $i$ and $j$ gives the minimum.
 
 \paragraph{Computing the moments.}
 Partition pivot support by the attaining maximum and minimum
@@ -104,8 +111,14 @@ coordinates by which of these bounds attain the largest lower
 and smallest upper bound. Compare these bounds to impose
 nonemptiness and distinguish ties by index. The resulting
 constraints are still differences. Sum the polynomial over the
-inclusive integer interval using a polynomial discrete
-antiderivative. Its degree increases by at most one. After four
+inclusive integer interval. For a polynomial summand $p(t)$ choose
+a polynomial $S$ with $S(t+1)-S(t)=p(t)$. Then the sum from $a$ to
+$b$ is $S(b+1)-S(a)$ by cancellation. Such an $S$ has degree at
+most $\deg(p)+1$, since taking a difference lowers the degree of
+a nonconstant polynomial by one and its leading coefficient can be
+matched successively. For each monomial the factors in the other
+coordinates pass through the sum. Substituting the affine endpoints
+therefore raises total degree by at most one. After four
 eliminations, the number of terms and their degrees are bounded
 by absolute constants. The calculations use integer cutoffs
 and exact rational arithmetic of polynomial bit length.
@@ -145,7 +158,8 @@ to zero. This implements~\eqref{eq:recombine}.
 First consider a static set of $s$ distinct integer representatives
 in four dimensions. We construct a tree in $\widetilde O(s)$
 operations. It visits $\widetilde O(s^{3/4})$ nodes to process a
-conjunction of a constant number of comparison halfspaces.
+region defined by a constant number of comparisons. Each comparison
+specifies a halfspace, the points on one side of its boundary plane.
 It supports both sums and region updates with that traversal. For
 example, a comparison $x_1-x_2<c$ accepts all the points of a node
 if their largest difference is below $c$. If their smallest difference
@@ -180,7 +194,8 @@ of the projections certify inclusion in all tests or exclusion
 by one test in constant time at a node. A child needing further
 descent has points on both sides of some query boundary. For
 one boundary, each such child face intersects the plane of the
-boundary in its relative interior. Restricting the $O(q)$
+boundary in its relative interior, meaning the interior within the affine
+space spanned by the face. Restricting the $O(q)$
 partition planes to this three-dimensional plane gives
 $O(q^3)$ such children. They all lie in the same open slab
 of the corresponding direction, so the sum of their sizes is
@@ -198,8 +213,11 @@ the inequality multiplies the bound by at most a constant at
 each level. Since the depth is logarithmic in $\log_2(s+2)$,
 this adds only a polylogarithmic factor to $s^{3/4}$.
 
-At each node store the aggregate $\sum_C a(C)b(C)^{\mathsf T}$
-over its representatives. To apply a linear map on a wholly
+At each node store the matrix $\sum_C a(C)b(C)^{\mathsf T}$ over its
+representatives. Row $l$ contains the total count and coordinate
+sums, weighted by the depth-$l$ component. A linear update $T$ on
+all the cells changes this matrix to $T\sum_C a(C)b(C)^{\mathsf T}$
+by distributivity. To apply a linear map on a wholly
 included node, left-multiply its aggregate and compose the map
 into a pending map for its descendants. Push that map when
 descending, and recompute an updated parent's aggregate by
@@ -207,9 +225,8 @@ addition. Uniform maps act directly at the root. All matrices
 have dimensions polynomial in $D=O(\log_2(N+1))$. Store each
 sibling list in a balanced binary tree so that a lookup or
 deletion of one record pushes maps along only a polylogarithmic
-path. For a regional traversal, scanning the sibling list still
-costs linear time in its size. This implements both regional
-operations within the stated bound.
+path. A table updated at construction and rebuild time maps each live
+record identifier to its leaf. A region query can still scan a sibling list in linear time.
 
 \subsection{Online subdivisions and exact queries}
 \label{sec:market-report}
@@ -225,13 +242,8 @@ points lies within the corresponding historical relative face
 and meets the new plane. Distinct reported cells induce distinct
 sign faces of the historical arrangement restricted to that
 plane. Thus there are $O(P^3)$ reports for one plane. The count
-includes coincident planes and lower-dimensional faces. Here we
-use the elementary arrangement bound $O(t^a)$ for all faces
-of $t\geq1$ planes in fixed dimension $a$. It follows by induction
-on dimension and insertion, since the faces affected by a new
-plane correspond to faces of the old arrangement restricted
-to that plane, and each generates only a constant number of
-new faces.
+includes coincident planes and lower-dimensional faces. This is the arrangement bound from Section~\ref{sec:cell-count}
+applied within the three-dimensional space of the new plane.
 
 On permanent insertion, remove each affected record and insert
 its nonempty refinements with the inherited vector. A cell
@@ -264,7 +276,8 @@ at each node build a binary tree sorted by maximum. Tie keys
 include record identifiers. Counts in the second trees track
 live records and are decremented along the appropriate paths
 on deletion. The test on the minimum decomposes into
-logarithmically many canonical subtrees. In their second trees
+logarithmically many disjoint subtrees, the complete subtrees
+encountered on a binary search for the cutoff. In their second trees
 use the test on the maximum to report the live leaves, pruning
 zero counts. The build, deletion, and lookup overhead is
 polylogarithmic per stored or reported record, and these indexes
@@ -281,7 +294,10 @@ $C$, use its record identifier to look up its current weight
 $a_l(C)$, pushing pending maps along the access path in
 polylogarithmic time. With this weight, subtract the representative
 contribution and add the contributions of the temporary subcells
-using their exact moments. The integer cutoffs are
+using their exact moments. Specifically, if the representative chose
+option $j$, the term to subtract is the sum of $x_j+c_j(y)$
+over the entire cell, with multiplicities and current weight.
+Its slope is subtracted at the same time. The integer cutoffs are
 already known. In an unreported cell every comparison has a
 fixed sign and the representative's option is valid throughout.
 In a corrected cell the chosen option maximizes on its own

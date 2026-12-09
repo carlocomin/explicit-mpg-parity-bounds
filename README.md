@@ -1,12 +1,31 @@
 # Explicit Strongly Polynomial Bounds for Mean-Payoff and Parity Games
 
-This repository accompanies Carlo Comin's paper [Explicit Strongly Polynomial Bounds for Mean-Payoff and Parity Games](https://arxiv.org/abs/2612.09645v1). The paper gives deterministic strongly polynomial algorithms for computing exact values and optimal positional strategies in mean-payoff games and winning regions and positional winning strategies in parity games.
+This repository accompanies Carlo Comin's paper on deterministic strongly polynomial algorithms for computing exact values and optimal positional strategies in integer-reward mean-payoff games, and winning regions and positional winning strategies in parity games. [arXiv record](https://arxiv.org/abs/2612.09645)
 
-The [manuscript PDF](paper/ExplicitMPGPGBounds.pdf) and [LaTeX source](paper/main.tex) include a clarification after arXiv v1 about the proofs' use of classical results and their independence from the linear programming theorem.
+## Version 2
+
+- [Manuscript PDF](paper/ExplicitMPGPGBounds.pdf)
+- [LaTeX source](paper/main.tex)
+- [arXiv source archive](paper/arxiv_pub_v2.tar.gz)
+
+Let $n$ be the number of vertices, $m$ the number of edges, and $d$ the number of distinct priorities.
+
+| Result | Mean-payoff games | Parity games |
+| --- | --- | --- |
+| Theorem 2, sampled market | $O(m+n^{175})$ | $O(m+n^{159}(d+1)^4)$ |
+| Corollary 3, using Hajiaghayi and Mittal's searches | $O(m+n^{58.70})$ | $O(m+n^{40}(d+1))$ |
+
+These bounds count arithmetic operations, comparisons, and operations on stored indices. Theorems 1 and 2 give self-contained proofs up to classical results on positional determinacy, lattice reduction, and the ellipsoid method. Corollary 3 applies the search algorithms and parameter bounds of Hajiaghayi and Mittal. [Hajiaghayi and Mittal, version 1](https://hexagonmath.org/2612.00833v1)
+
+The first version remains available on [arXiv](https://arxiv.org/abs/2612.09645v1). The corresponding earlier repository artifacts are available at [the preceding commit](https://github.com/carlocomin/explicit-mpg-parity-bounds/tree/f4fc497b9c7bede09b0752639814a3617cf9ee96).
 
 ## Verification
 
-The Python scripts use only the standard library. Run these commands from the repository root with Python 3.9 or later.
+The [v2 verification guide](verification/v2/README.md) gives commands for checking the schedule exponents, the game reduction, reward compression, half-integral price rounding, and cumulative counts. It also links to the pinned upstream certificates for Corollary 3.
+
+### Version 1 checks
+
+The v1 verification scripts use only the standard library. Run these commands from the repository root with Python 3.9 or later.
 
 ```sh
 python verification/verify_pivots.py

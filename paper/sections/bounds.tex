@@ -1,19 +1,13 @@
 \section{Operation bounds}
 \label{sec:counts}
 
-There are two kinds of queries in the count. A probe of the recursive
-search makes one call to the game's sign oracle. Choosing the proposal
-for that probe requires several queries to the market objective.
-Here $P$ counts proposals over the entire recursion, $Q$ counts
-groups of experts, $N$ is the search dimension, and $L$ measures
-the number of bits needed to specify the search range.
-
-The exact market uses the half-integral price computation of
-Appendix~\ref{sec:price-computation}. It makes $O(N^2L)$ objective
-and subgradient queries per proposal and uses $O(N^6L^2)$ further
-operations for the ellipsoid geometry. The query and maintenance
-bounds in Section~\ref{sec:market} give total market and geometry
-work
+Write $P$ for the number of proposals, $Q$ for the number of expert
+groups, $N$ for the search dimension and $L$ for the bit length of
+the search range. Each proposal calls the game oracle once. Finding
+the proposal takes $O(N^2L)$ market queries for the objective and a
+subgradient, plus $O(N^6L^2)$ operations for the ellipsoid geometry
+(Appendix~\ref{sec:price-computation}). With the query and maintenance
+costs of Section~\ref{sec:market}, total market and geometry work is
 \begin{equation}
  \widetilde O\!\left(
  P\left[N^2L\bigl(Q(P^3+L)+N\bigr)
@@ -21,15 +15,11 @@ work
  \label{eq:exact-cost}
 \end{equation}
 
-The sampled version uses a deterministic weighted sample of each
-market. The sample has a constant number of representatives per
-group and preserves the aggregate gain to fixed accuracy uniformly
-over all trial prices and feedback. Appendix~\ref{app:sampling}
-shows that constant error suffices for the root-success proof.
-It also constructs the sample in $\widetilde O(Q(P^3+L))$
-operations per proposal. Each optimizer query on the sample
-then costs $O(Q+N)$ operations. All weight updates still use the
-exact market. The cost in~\eqref{eq:exact-cost} becomes
+Appendix~\ref{app:sampling} constructs a deterministic sample once per
+proposal in $\widetilde O(Q(P^3+L))$ operations. Constantly many
+representatives per group suffice to preserve the gain within the
+error allowed at the root. Each optimizer query now costs $O(Q+N)$.
+All weight updates still use the full market, giving
 \begin{equation}
  \widetilde O\!\left(
  P\left[N^2L(Q+N)+Q(P^3+L)+N^6L^2\right]\right).
@@ -52,11 +42,9 @@ One sample per proposal & $PQP^3$ &
 \end{tabular}
 \end{center}
 
-In the sampled bound, the fourth power of $P$ comes from paying
-$\widetilde O(P^3)$ per group to construct a sample at each of $P$
-proposals. Reusing the sample makes the subsequent optimizer queries
-cheap. In the exact version, the optimizer pays for querying the
-full index at each of its $O(N^2L)$ trials per proposal.
+The fourth power of $P$ pays for $\widetilde O(P^3)$ work per group
+at each proposal. Reusing the sample saves the factor $N^2L$ for
+repeated queries to the full market.
 
 There is one oracle call per proposal. Each scans the arena and
 costs $O(m+n)$ operations, with $m\leq n^2$ by the definition of
@@ -64,14 +52,14 @@ the arena. Computing each coordinatewise median by sorting adds at most
 $O(NPD\log_2(P+2))$ operations, since each internal node uses its
 children's prices and each leaf uses a history of length $D$.
 These costs fit within the bounds above. The initial input scan
-costs $O(m+n)$, and reward compression costs $O(n^{22})$. The
+costs $O(m+n)$, and reward compression costs $O(n^{40})$. The
 priority encoding and the final recovery of strategies and values
 are accounted for in Section~\ref{sec:reductions}.
 
-In the game reductions $N=n$. For mean payoff, $L=O(n^6)$, so
-the factor $N^2L$ accounts for the eight-power difference between
+In the game reductions $N=n$. For mean payoff, $L=O(n^4)$, so
+the factor $N^2L$ accounts for the six-power difference between
 the displayed bounds. Since $p_*<38.5$, the exponents
-$37+4p_*$ and $29+4p_*$ are strictly below $191$ and $183$,
+$27+4p_*$ and $21+4p_*$ are strictly below $181$ and $175$,
 respectively. For parity we have
 $L=O((d+1)\log_2(n+1))$. Retaining the powers of $d+1$, the
 exponents on $n$ are $7+4p_*<161$ and $5+4p_*<159$.
@@ -86,8 +74,8 @@ compression, oracle, market, and price-arithmetic bounds.
 The proof gives a branching factor of $23401$ below the root.
 Even the running example has depth seven, for a total of
 $r_0(1+r+\cdots+r^6)$ proposals with these parameters.
-A reduction in $p_*$ would improve the leading exponents at
-four times that reduction within this implementation.
+While the $P^4$ term dominates, lowering the probe exponent $p_*$
+by one lowers the market exponent by four.
 
 \subsection{Comparison with the weight-dependent bound}
 \label{sec:weight-comparison}
@@ -100,24 +88,21 @@ the payoff of each resulting cycle. Positional determinacy then
 identifies the strategy from the second run as optimal for Min in
 the original game. The two runs still cost $O(mn^2W)$.
 
-Balancing $mn^2W$ against the sampled bound $m+n^{183}$ in
-Theorem~\ref{thm:sampled-market} gives the scale $W=n^{181}/m$.
-The Comin--Rizzi expression is smaller by a polynomial factor when
-$W$ is a polynomial factor below that scale. The displayed sampled
-bound is smaller when $W$ is a polynomial factor above it.
+Balancing $mn^2W$ against $m+n^{175}$ in
+Theorem~\ref{thm:sampled-market} gives the scale $W=n^{173}/m$.
+Moving a polynomial factor below or above this scale favors the
+Comin--Rizzi or sampled bound, respectively.
 
-We can sharpen this comparison by retaining the precision parameter.
-The discounted reduction and strategy recovery also apply directly
-to the original integer rewards. Compute the compressed rewards
-and solve using whichever reward vector has the smaller maximum
-absolute entry. Both choices preserve the optimal strategies.
-The precision estimate in Section~\ref{sec:sign-reduction} then gives
+For a sharper comparison, compute the compressed rewards and use
+whichever of the original and compressed vectors has the smaller
+maximum absolute entry. Both preserve optimal strategies, and
+Section~\ref{sec:sign-reduction} gives
 \[
- L=O\!\left(\min\{n^6,\ \log_2(n+1)+\log_2(W+1)\}\right).
+ L=O\!\left(\min\{n^4,\ \log_2(n+1)+\log_2(W+1)\}\right).
 \]
 With $c_*=5+4p_*\approx158.969$, equation~\eqref{eq:sample-cost}
-gives $\widetilde O(m+n^{22}+n^{c_*}L^4)$ arithmetic operations.
-The $n^{22}$ term pays for compression even when we end up using
+gives $\widetilde O(m+n^{40}+n^{c_*}L^4)$ arithmetic operations.
+The $n^{40}$ term pays for compression even when we end up using
 the original rewards. Around $W=n^{c_*-2}/m$, the reward bound is
 polynomial in $n$ and $L=O(\log_2(n+1))$. This gives the sharper
 crossover scale $n^{c_*-2}/m$ up to polylogarithmic factors.
@@ -127,8 +112,8 @@ crossover scale $n^{c_*-2}/m$ up to polylogarithmic factors.
 \hline
 Arena & Headline crossover & Precision-sensitive crossover \\
 \hline
-Sparse, $m=\Theta(n)$   & $n^{180}$ & $n^{c_*-3}\approx n^{155.969}$ \\
-Dense, $m=\Theta(n^2)$  & $n^{179}$ & $n^{c_*-4}\approx n^{154.969}$ \\
+Sparse, $m=\Theta(n)$   & $n^{172}$ & $n^{c_*-3}\approx n^{155.969}$ \\
+Dense, $m=\Theta(n^2)$  & $n^{171}$ & $n^{c_*-4}\approx n^{154.969}$ \\
 \hline
 \end{tabular}
 \end{center}
@@ -140,4 +125,133 @@ If $W\geq n^{c_*-2+\varepsilon}/m$, the precision-sensitive expression
 is smaller by a polynomial factor. For the latter comparison, the
 ratio $(\log_2(n+1)+\log_2(W+1))^4/W$ decreases in $W$ for
 sufficiently large $n$, and the compression cap can only reduce the
-numerator. These crossovers compare worst-case upper bounds.
+numerator. For the mean-payoff bound in Corollary~\ref{cor:external-search},
+the corresponding headline comparison is with $n^{58.70}$. Its crossover
+is $W=n^{56.70}/m$, or $n^{55.70}$ for sparse arenas and $n^{54.70}$
+for dense arenas. These crossovers compare worst-case upper bounds.
+
+\subsection{Applying the Hajiaghayi--Mittal searches}
+\label{sec:external-search}
+
+For mean payoff we supply a sign oracle to the Hajiaghayi--Mittal
+search. For parity we can invoke their theorem for locating a fixed
+point directly. In both cases we count the graph work as well as the
+work of their search.
+
+\begin{proof}[Proof of Corollary~\ref{cor:external-search}]
+\emph{Mean-payoff oracle.}
+Section~\ref{sec:sign-reduction} gives $N=n$,
+integer demands in $[-R,R]$, and $\log_2(R+2)=O(n^4)$. Every maximizer
+of nonnegative surplus receives the required label, including ties.
+This is the oracle hypothesis of Hajiaghayi and Mittal
+\cite[Sections~5 and~11]{hajiaghayiMittal2026}. A successful price meets both demands on every coordinate. Scaling
+and clipping it therefore gives a vector within $e$ of the fixed point. Lemma~\ref{lem:discount-recovery}
+then gives both strategies, and their cycles give the original values.
+
+\emph{Why the LP schedule applies.}
+A schedule specifies the parameters of the recursion at successive
+depths. Use all 83 blocks of the LP schedule, including its
+prescribed repetitions. Within a block each expert bids on a fixed
+number $v$ of slots, its \emph{arity}. A zero-threshold expert guesses
+each demand in $[-R,R]$. A pivot expert names a pivot slot and an
+earlier level, then guesses each demand minus the pivot demand in
+$[-2R,2R]$~\cite[Section~5.1]{hajiaghayiMittal2026}. Thus each position
+has at most $4R+1$ integer guesses. There are $2n$ slots,
+$O(\log(n+2))$ levels and bounded arity, so the logarithm $B_{\rm exp}$
+of the full expert count is $O(\log(R+2)+\log(n+2))$.
+The price box in their Lemma~6.4 has radius $O(nR\log(n+2))$.
+Its bit length and $B_{\rm exp}$ fit the schedule's
+$\widetilde O(n^4)$ precision allowance.
+
+The schedule limits how many past updates must be retained for each
+tuple of slots. Its proof gives two bounds on the same mass passed
+down the recursion. One compares the probabilities of drawing the
+slots before and after descent. This uses only the slot distribution
+\cite[Section~11.3, (C)]{hajiaghayiMittal2026}. The other counts
+individual tuples consistent with a fixed hidden demand. Here each
+slot has one true demand, and subtracting the pivot demand fixes
+each relative bid. For a fixed pivot level there are at most
+$(2n)^{v+1}$ possibilities, one slot choice for each of the $v$ bids
+and one for the pivot. This is precisely the count needed for
+their bound~(D). Both bounds thus apply to the same Bellman
+hypothesis throughout the search. Their Lemmas~11.1--11.2 give a
+successful root return with $O(1+B_{\rm exp})$ root trials.
+
+\emph{Counting visits.}
+At a given level, write $\widetilde O(n^X)$ for the number of visits
+generated by branching within a root trial, and let $P_f$ be the
+terminal value of $X$. The LP analysis multiplies this count by
+$\widetilde O(n^4)$ root trials per search and by
+$\widetilde O(n^2)$ searches for LP recovery. For a game the first
+search already returns prices from which we recover both strategies.
+We therefore charge $\widetilde O(n^{X+4})$ visits to this level,
+including every root trial and every repetition within the search.
+
+Their Section~11.4 converts each of the two mass bounds into a bound
+on how long past updates can affect the search. Write $H$ for the
+smaller resulting exponent. Each retained history then contains
+$\widetilde O(n^H)$ updates.
+Each visit treats $\widetilde O(n^{v+1})$ descriptions of bid slots
+and pivots. For each description the cost of processing a history
+of length $h$ is $\widetilde O((1+h)^{v-1+10^{-4}})$, and
+preparing its thresholds costs $\widetilde O(n^4)$.
+Price optimization is performed once per visit
+\cite[Section~11.4 and Appendix~B]{hajiaghayiMittal2026}.
+Multiplying by the visit count gives the following exponents on $n$.
+\[
+\begin{array}{ll}
+ \text{history updates} & X+v+5+(v-1+10^{-4})H,\\
+ \text{threshold preparation} & X+v+9,\\
+ \text{price optimization} & X+4+\min\{2v+4,\max(v+7,13)\}.
+\end{array}
+\]
+Each is two below the corresponding row of their Section~11.4.
+Their Section~11.5 certifies that all three LP exponents are strictly
+below $60.70$, as is the separate LP exponent $P_f+16$. Subtracting
+two from the first three bounds gives a strict upper bound of
+$58.70$ for the game. With their conservatively rounded parameters
+the largest history-update exponent is $58.699493\ldots$, attained
+within the thirty-ninth block. Each Bellman evaluation scans the
+arena in $O(m+n)=O(n^2)$ operations, so all signs together cost
+$\widetilde O(n^{P_f+6})$. This exponent is below $50.70$ because
+$P_f+16<60.70$. Compression costs $O(n^{40})$. The strict margins
+absorb the polylogarithms.
+Retaining the LP visit allowance would give $O(m+n^{60.71})$.
+Our model counts their sequential arithmetic, comparisons, and
+operations on stored indices. Their bound on the sizes of rational
+numerators and denominators carries over. Each Bellman scan combines
+these prices with compressed rewards of polynomial bit length.
+
+\emph{Parity via the fixed-point theorem.}
+Apply their Theorem~2.2 directly. Our map sends $[-1,1]^n$ to itself.
+Write $b=\log_2(1/t)$ and $k=\log_2(1/e)$, integers by the choices of
+$t$ and $e$. Its contraction factor is at most $1-2^{-b}$ and
+an error of $2^{-k}$ in the location of the fixed point suffices
+for recovery. Their unary inputs $n,b,k$ can be written in
+$O(n+b+k)$ steps. Their precision length
+$L'=2+b+k+\lceil\log_2(n+2)\rceil$ is $O((d+1)\log_2(n+1))$.
+Their algorithm charges $O(L'(n+L')^{39.967})$ bit operations
+outside the evaluation of the map and requests $O(L'(n+L')^{34.29})$
+evaluations
+\cite[Section~11.5]{hajiaghayiMittal2026}. To implement an evaluation,
+decode the dyadic input and scan all edges exactly. At requested
+precision $s$, bisection locates the output coordinate between
+consecutive multiples of $2^{-s}$ in $[-1,1]$. Returning the lower
+one, or the coordinate itself at a grid point, gives error at most
+$2^{-s}$ as required by their oracle. The input and output grids have
+$O(L')$ fractional bits (their Section~10.1), so this takes
+$O(m+nL')=O((n+L')^2)$ arithmetic and index operations.
+Including these evaluations gives exponent $34.29+2<39.967$ on
+$n+L'$, so the first cost still dominates. Since $d\le n$, we
+obtain $\widetilde O(n^{39.967}(d+1))$, hence $O(n^{40}(d+1))$.
+The recovery lemma and the signed priority encoding give the stated
+outputs. The external computation uses polynomially many bits, and
+the exact edge scores have polynomial bit length.
+\end{proof}
+
+There is a shorter, weaker route for mean-payoff games. Using the
+grouped fixed-point theorem~\cite[Theorem~12.1]{hajiaghayiMittal2026}
+with $L'=O(n^4)$ gives $O(n^{29.67}(n^4)^{27.88})=O(n^{141.19})$.
+The cost $O(m+nL')$ per evaluation fits their Section~12 allowance
+$\widetilde O(n^{v+1+10^{-5}}(L')^2)$ per visit, since $v\ge2$.
+The improvement to $58.70$ uses the sequential price search directly.

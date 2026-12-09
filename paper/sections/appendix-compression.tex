@@ -1,137 +1,208 @@
 \section{Quantitative reward compression}
 \label{app:compression}
 
-We prove Lemma~\ref{lem:reward-compression} by simultaneous
-approximation in the spirit of Frank and Tardos
-\cite{frankTardos1987}. This is the linear-form specialization
-of the compression argument in
-\cite[Lemmas~5.3 and~5.4]{openai2026strongly}. Put
-$s=|E|\leq n^2$, $M=2n^2$, and $\epsilon=1/(2M)$. Take a
-power of two $C$ such that
+We prove Lemma~\ref{lem:reward-compression} by specializing the
+rank-sensitive compression argument of Hajiaghayi and Mittal
+\cite[Theorem~8.2]{hajiaghayiMittal2026} to an integer lattice with a
+single test radius. Write $s=m$, $M=2n^2$, and call an integer vector
+$a$ a test if $\|a\|_2\le M$. This includes the tests in the lemma
+because $\|a\|_2\leq\|a\|_1$. We will construct a list of vectors
+such that, for each test, the sign of its first nonzero scalar product
+with the list agrees with the sign of $w^{\mathsf T}a$. A test with
+only zero products must keep its tie. Once these facts are proved,
+we can encode the list in one integer reward vector by giving each
+earlier entry more weight than all later entries together.
+Since every vertex has an outgoing edge, $n\le s\le n^2$.
+
+\paragraph{The lattice of unresolved tests.}
+A lattice with basis $b_1,\ldots,b_k$ consists of their integer
+linear combinations. The basis vectors are linearly independent and their number $k$
+is the rank. The determinant is the $k$-dimensional volume
+of the parallelepiped they span. For a lattice $\Lambda$ with basis matrix $A$, the matrix
+$A^{\mathsf T}A$ of pairwise inner products is its Gram matrix.
+The volume formula is $\det\Lambda=\sqrt{\det(A^{\mathsf T}A)}$. We take
+the determinant in dimension zero to be one. Start with
+$\Lambda=\mathbb Z^s$. At each stage write $V=\operatorname{span}\Lambda$
+and let $A$ have the current basis as columns. The algorithm records
+a sequence of vectors, called digits. A test whose scalar products
+with all digits so far vanish will still belong to $\Lambda$.
+We keep all basis lengths at most $H=2^{2s}(s+1)(M+1)$.
+
+The Lenstra--Lenstra--Lov\'asz (LLL) algorithm changes a lattice
+basis by integer column operations that preserve its integer span.
+It produces a basis with controlled lengths. We use parameter $3/4$
+and the following classical guarantees~\cite{lenstraLenstraLovasz1982}.
+For a rank-$k$ lattice its first
+basis vector has length at most $2^{(k-1)/2}$ times both the shortest
+nonzero length and the $k$th root of the determinant. If
+$b_i^*$ is the component of $b_i$ perpendicular to the earlier
+basis vectors (the Gram--Schmidt construction), then
+$\|b_i^*\|^2\le2\|b_{i+1}^*\|^2$. The coefficients of the earlier
+$b_j^*$ in $b_i$ have absolute value at most $1/2$. Consequently, after LLL reduction
+we may keep only the prefix through the last index $j$ with
+$\|b_j^*\|\le M$, taking the empty prefix if there is no such index.
+Every lattice vector of length at most $M$ survives: its last nonzero
+integer basis coefficient gives an orthogonal component of length at
+least the corresponding $\|b_i^*\|$. The retained basis vectors have
+length at most $H$, by the two LLL inequalities.
+
+\paragraph{One digit.}
+Stop if the orthogonal projection of $w$ onto $V$ is zero, including
+$V=\{0\}$. Otherwise divide this projection by its sup norm to obtain
+$u$. Set $\epsilon=1/(8M)$. Take $C_{\max}=2^c$, where
+$c=(s+1)(s+\lceil\log_2(1/\epsilon)\rceil+2)$.
+Round the coordinates of $u$ on a dyadic mesh of width at most
+$\epsilon/(2sC_{\max})$ by bounded bisection and project the rounded
+vector onto $V$. The result $u_0$ satisfies
+$\|u-u_0\|_2\le\epsilon/(2C_{\max})$.
+
+We look for a short integer multiple of $u$ that is close to a vector
+with integer scalar products on $\Lambda$. In the first stage of the
+running example, the largest reward is $4M_0$ and every entry of
+$u=w/(4M_0)$ is $0$, $1/2$, or $1$. Thus $2u$ is already integral,
+and $\langle 2u,a\rangle$ has the sign of $\langle w,a\rangle$ for
+every test $a$.
+In general the target vectors lie in $V$ and must have integer
+products with the current lattice. They form the \emph{dual lattice} $\Lambda^*$. Its basis matrix is
+$A(A^{\mathsf T}A)^{-1}$, since taking scalar products with the
+columns of $A$ sends these columns of the dual basis to the unit
+vectors. The Gram formula gives determinant $1/\det\Lambda$.
+For $C=1,2,4,\ldots,C_{\max}$ apply LLL to
 \[
- 2^{s/2}C^{-1/(s+1)}\leq \epsilon/2,\qquad
- \log_2 C=O(s^2+s\log_2(2M)).
+  \{(q u_0-z,q/C): q\in\mathbb Z,\ z\in\Lambda^*\}.
 \]
-For example, choose an integer exponent for $C$ by rounding
-up $(s+1)(s/2+\log_2(2/\epsilon))$, using a dyadic upper
-bound for $2/\epsilon$. This requires only integer arithmetic
-and comparisons.
+A short vector here has small approximation error in its first
+coordinates, and its last coordinate controls the multiplier $q$.
+Stop at the first scale where the returned vector has length
+$\lambda\le\epsilon$. Such a scale exists: the determinant is
+$1/(C\det\Lambda)$, and $\det\Lambda\ge1$ since the Gram determinant
+of an integer basis is a positive integer. The LLL determinant bound
+at rank at most $s+1$ suffices by the choice of $c$.
 
-Think of the compressed vector as a sequence of integer digits. The
-first digit captures the largest scale in the rewards. If a cycle
-comparison has zero scalar product with that digit, later digits
-decide it. Each digit leaves a small enough remainder that its nonzero
-comparisons are final. Each step also eliminates a nonzero coordinate,
-which bounds the number of digits needed.
+If $q=0$, then $z\ne0$ and $|z^{\mathsf T}a|\le M\epsilon<1$
+for every test still in $\Lambda$. Integrality forces this product to
+vanish. Otherwise choose the sign so $q>0$. We have $q\le C$ and
+$\|qu-z\|_2\le2\epsilon$; in particular $z\ne0$ since
+$\|u\|_2\ge1$. Record $(z,q)$. For every remaining test with
+$z^{\mathsf T}a\ne0$, the integer $z^{\mathsf T}a$ has magnitude at
+least one, and $|(qu-z)^{\mathsf T}a|\le2M\epsilon<1$. Thus
+$z^{\mathsf T}a$ and $qu^{\mathsf T}a$ have the same sign. Since
+$a\in V$, projecting $w$ onto $V$ preserves its product with $a$,
+and the normalization of $u$ multiplies it by a positive scalar.
+The recorded digit therefore gives the sign of $w^{\mathsf T}a$.
+In either case restrict $\Lambda$ to the kernel
+of $z^{\mathsf T}$ and take the short LLL prefix described above.
+The kernel consists of the lattice vectors $a$ with $z^{\mathsf T}a=0$.
+It contains every unresolved test. Since $z$ is nonzero and belongs
+to $V$, its kernel has smaller rank. Thus there
+are at most $s$ stages.
 
-\paragraph{One approximation.}
-Given a nonzero remainder $v\in\mathbb Q^s$, let
-$X=\|v\|_\infty>0$. Approximate $v/X$ by a dyadic vector $u$
-of sup norm error at most $\epsilon/(4C)$, using binary
-search for each coordinate. A lattice is the set of integer
-combinations of linearly independent basis vectors. Consider the lattice
+\paragraph{Bounding all denominators together.}
+A separate worst-case bound on each recorded $q$ would lose a power
+of the dimension in the final bit length. Instead we charge $q$ to
+the dimensions removed at its stage and to a ratio of determinants
+that cancels across stages. Write $\Lambda_+$ for the retained
+lattice, $h$ for the rank drop,
+and $\Delta=\det\Lambda_+/\det\Lambda$. A basis of $\Lambda_+$
+extends to a basis of $\Lambda$: the kernel of one integer row has
+this property by the Euclidean algorithm, and a basis prefix retains
+it. Project the additional basis vectors orthogonally to the complement
+of $\operatorname{span}\Lambda_+$ inside $V$. Their lattice has
+determinant $1/\Delta$ because the old basis volume is the retained basis volume times
+the volume of the perpendicular projections of the added columns.
+Its dual is $\Gamma=\Lambda^*\cap(\operatorname{span}\Lambda_+)^\perp$,
+of rank $h$ and determinant $\Delta$.
+
+For a recorded digit, $z\in\Gamma$. In the approximation lattice,
+the basis of $\Gamma$ at last coordinate zero together with $(u_0,1/C)$
+spans a rank-$(h+1)$ sublattice of determinant at most
+$\Delta\lambda/q$. Indeed the distance of $(u_0,1/C)$ to the span
+of those first $h$ vectors is at most $\|(u_0-z/q,1/C)\|=\lambda/q$.
+Applying the LLL determinant bound to this sublattice and the
+shortest-vector approximation to the full lattice gives
 \[
- \{(qu-z,q/C):q\in\mathbb Z,\ z\in\mathbb Z^s\}.
+ \lambda\le 2^s(\Delta\lambda/q)^{1/(h+1)}.
 \]
-The first $s$ coordinates measure how well one denominator $q$
-approximates all entries of $u$ at once. The last coordinate
-penalizes large denominators. Thus a short nonzero lattice vector
-gives both a small approximation error and a bound on $|q|$.
-The lattice has dimension $s+1$ and determinant $1/C$, the absolute
-determinant of its basis matrix. Clear the dyadic denominator to get
-an integer basis. The Lenstra--Lenstra--Lov\'asz (LLL) algorithm
-changes the basis while preserving the lattice and guarantees a
-short first basis vector~\cite{lenstraLenstraLovasz1982}. After
-scaling back, its first-vector bound gives a nonzero vector of Euclidean
-norm at most $2^{s/2} C^{-1/(s+1)}\leq\epsilon/2$.
-It has $q\ne0$, since a nonzero vector with $q=0$ has
-norm at least one. After reversing signs if needed,
-$1\leq q\leq C$ and $\|qv/X-z\|_\infty\leq\epsilon$.
-In particular $\|z\|_\infty\leq q$. Record the integer
-vector $z$, set $\lambda=X/q$, and replace $v$ by
-$v-\lambda z$. The new norm is at most $\epsilon\lambda$.
-At a coordinate attaining $|v_i|=X$, integrality and
-$\epsilon<1$ force $z_i=\pm q$ with the matching sign.
-That coordinate becomes zero. A zero coordinate stays zero
-by the same integrality argument.
+Also $C>1$, since $q/C\le\epsilon<1$. At scale $C/2$ the returned
+vector was longer than $\epsilon$, so its shortest length exceeded
+$\epsilon/2^{s/2}$. Doubling $C$ shortens any vector by at most a
+factor two. Thus $\lambda>\epsilon/2^{1+s/2}$. Raising the preceding
+display to the power $h+1$ gives $q\le\Delta\,2^{s(h+1)}\lambda^{-h}$.
+Since $h\ge1$, this is at most $\Delta K^h$ for $K=2^{3s+2}/\epsilon$.
+For a stage with $q=0$, the projections of the old basis generate
+the projected lattice of determinant $1/\Delta$. Among them are $h$
+independent vectors of length at most $H$, so $1/\Delta\le H^h$.
+Over the recorded stages, the product of the $\Delta$'s is the final
+determinant times $\prod_{q=0}\Delta^{-1}$, since $\det\mathbb Z^s=1$.
+The final determinant is at most $H^s$, and the rank drops sum to at
+most $s$. Thus the product of recorded $q$'s is at most $K^sH^{2s}$. Its logarithm is
+$O(s^2+s\log(M+1))$.
 
-Write $K$ for the reward multiplier in the running example, to
-distinguish it from the norm bound $M=2n^2$. Then $X=4K$ and the entries of $w/X$
-are $0,1/2,1$. This gives an exact dyadic approximation.
-The smallest positive $q$ giving $qu-z=0$ is $q=2$,
-with $z=w/(2K)$. Using this vector gives $\lambda=2K$ and a zero remainder
-in one step, illustrating why the size of the multiplier
-$K$ does not determine the size of the recorded digit.
+\paragraph{One integer reward vector.}
+Start with $f=0$, $U=1$, and process the recorded pairs backwards.
+Replace $f$ by $(2MU+1)z+f$ and $U$ by $4(M+1)(s+1)qU$.
+The estimate $\|z\|_2\le(s+1)q$ preserves $\|f\|_2\le U$.
+For any test, at its first nonzero digit in forward order the
+integer product has magnitude at least one, while the accumulated
+tail has scalar product of absolute value at most $MU$. The final
+product thus has the prescribed sign with margin at least one.
+A test with no such digit lies in the terminal span $W$, on which
+$w$ vanishes. All digits are orthogonal to $W$. The product estimate
+gives $\log_2(2+U)=O(s^2+s\log(M+1))$.
 
-\paragraph{Preserving signs.}
-Starting from the original reward vector, repeat the step
-until the remainder is zero. There are at most $s$ steps.
-For any $a$ with $\|a\|_1\leq M$, if its first nonzero scalar
-product with a recorded vector occurs at step $j$, the
-remainder after that step contributes at most
-$M\epsilon\lambda_j<\lambda_j$ to the scalar product.
-The leading integer scalar product times $\lambda_j$ has
-absolute value at least $\lambda_j$. Thus the first nonzero
-recorded scalar product determines the sign of
-$\langle w,a\rangle$. If every recorded scalar product
-vanishes, so does the original one.
+To keep the output denominator short, round $f$ coordinatewise to
+multiples of $1/G$ for $G=8M(s+1)$ and project onto $W^\perp$.
+Since $f\perp W$, this changes its scalar product with any test by
+less than $1/2$ and preserves zero on $W$. For a terminal basis $A$,
+put $D=\det(A^{\mathsf T}A)$, or $D=1$ for an empty basis.
+The projection is $I-A(A^{\mathsf T}A)^{-1}A^{\mathsf T}$, so $D$
+clears its denominators. Multiplying the projected vector by $GD$
+gives an integer vector with all required signs. Since $D\le H^{2s}$,
+each entry has $O(s^2+s\log(M+1))=O(n^4)$ bits.
 
-Encode the vectors as digits in base $2CM+1$, in the order
-recorded with the first digit most significant. A scalar
-product of any digit with $a$ has absolute value at most
-$CM$, so the lower place values contribute less than half
-the place value of the first nonzero digit. The encoded
-integer vector $\widehat w$ therefore preserves every
-sign. Its entries use
-$O(s\log_2(2CM+1))=O(s^3+s^2\log_2(2M))=O(n^6)$ bits.
-If the initial vector is zero, return zero directly.
+\paragraph{Construction cost.}
+Here $\log M=O(\log(s+1))$. At the start of each stage $A$ is integral
+with $O(s+\log M)$ bits per entry. By Hadamard's inequality a determinant is at most the product of
+the column lengths in absolute value. Applied to the Gram matrix and
+its square submatrices, this gives $O(s^2)$ bits for their determinants. The dual basis and
+projector have this common Gram denominator. The dyadic rounding uses
+$O(s^2)$ bits, so clearing denominators in each approximation basis
+gives integer entries of $O(s^2)$ bits. The retrieved row
+$z^{\mathsf T}A$ is integral and has entries of $O(s^2)$ bits by the
+bounds on $q$ and $A$. Successive two-column extended Euclidean
+transformations reduce this row to its gcd followed by zeros. Each
+uses coefficients bounded by twice the largest original absolute entry
+plus one; the product of at most $s$ transformations has entries of
+$O(s^3)$ bits. The remaining columns of the transformed basis give the
+integer kernel. The LLL prefix resets the basis size for the next stage.
 
-\paragraph{Operation count.}
-The integer basis used in one LLL call has dimension
-$k=s+1$ and entry bit lengths
-$B=O(s^2+s\log_2(2M))=O(n^4)$. Put $h=B+\log_2(k+1)$.
-For a basis $b_1,\ldots,b_k$, the $j$th prefix Gram determinant is
-$\det(\langle b_u,b_v\rangle)_{1\leq u,v\leq j}$. The product
-$D_0$ of these determinants for the initial basis has logarithm
-$O(k^2 h)$ by Hadamard's
-inequality. In a size reduction, LLL subtracts an integer multiple
-of an earlier basis vector from a later one. This preserves the
-volume spanned by each prefix and hence its Gram determinant. Thus
-size reductions preserve the product, and
-each swap in LLL with parameter $3/4$ reduces it by a
-factor at most $3/4$. The product stays at least one.
-There are $O(k^2h)$ swaps and forward steps, and at most
-$k$ size reductions per step.
+For clarity, an LLL call in ambient dimension at most $s+1$ with
+integer entries of at most $b$ bits costs
+$O((s+1)^6(b+\log(s+2))^2)$ rational operations and comparisons.
+Indeed the initial product of prefix Gram determinants has logarithm
+$O(s^2(b+\log(s+2)))$. Size reductions preserve it, and each swap
+reduces it by a factor at most $3/4$. There are at most $s+1$
+size reductions per forward or swap step. Recomputing Gram--Schmidt
+data costs $O((s+1)^3)$ per reduction; nearest-integer search costs
+$O((s+1)^3(b+\log(s+2)))$ comparisons. For the latter bound, squared
+Gram--Schmidt lengths lie between the reciprocal of the initial
+product and the product itself. Size-reduced earlier vectors therefore
+have norms at most the square root of $(s+1)$ times that product's
+square root. Each of at most $s+1$ subtractions in a pass increases
+the current norm by at most a factor polynomial in the product and
+$s+1$. The initial vector of a pass is original or previously reduced.
+For reduced rationals, Gram--Schmidt coefficients have denominators
+dividing prefix Gram determinants, by the projection formula. This
+and the norm bounds give polynomial intermediate bit lengths.
 
-For one size reduction, recomputing Gram--Schmidt data
-takes $O(k^3)$ rational operations. To count the rounding
-of a coefficient, note that all prefix Gram determinants
-are integers between $1$ and $D_0$. Thus the squared
-Gram--Schmidt lengths lie between $1/D_0$ and $D_0$.
-Previously reduced basis vectors have norm
-$O(\sqrt{kD_0})$ by size reduction. A vector at the start
-of a pass is original or has already been fully size
-reduced in an earlier pass. During the at most $k$
-subtractions in a pass, its norm grows by a factor at
-most polynomial in $k$ and $D_0$ at each subtraction.
-Indeed the coefficient against $b_j^*$ has absolute
-value at most the current norm divided by $\|b_j^*\|_2$,
-and rounding adds at most one. These bounds give
-$O(k^3h)$ bits for every integer coefficient. It can be
-found in $O(k^3h)$ comparisons by doubling and binary search.
-The $O(k^2h)$ steps perform $O(k^3h)$ size reductions in total.
-Charging $O(k^3)$ for the Gram--Schmidt data and $O(k^3h)$ for
-rounding gives $O(k^6h^2)$ operations per call. The forward
-steps, swaps, and dyadic basis construction fit this bound.
-For at most $s$ calls, $s\,O(k^6h^2)=O(n^{22})$ since
-$s,k=O(n^2)$ and $h=O(n^4)$. The search precision uses the
-$O(n^6)$ output bit length established above.
-
-The bounded vector norms in LLL give polynomial bit
-lengths for its integer vectors and rational Gram
-computations. In the outer iteration the common denominator
-of the remainder grows by at most a factor $C$ per step,
-and its norm stays bounded by the initial norm. Thus
-the approximation, remainder updates, and digit encoding
-also have intermediate bit lengths polynomial in the
-original binary input length.
+There are $O(s^3)$ LLL calls with $b=O(s^3)$, for $O(s^{15})$ operations.
+The row reductions and bounded roundings fit this cost: a Euclidean reduction of two
+$b$-bit integers uses $O(b)$ divisions, each obtainable by $O(b+1)$
+comparisons. The projections are rational matrix operations of
+dimension at most $s$, and rounding $u$ only inspects its bounded
+normalized coordinates. Each projection of $w$ is formed afresh from
+the short basis and the input rewards. In the reverse pass there are
+at most $s$ digit denominators of polynomial bit length. Thus the
+construction fits $O(n^{40})$ arithmetic operations, independently of
+the magnitudes of the input rewards, and every intermediate rational
+has polynomial bit length in the binary input.

@@ -18,26 +18,30 @@ price, as the recursion requires.
 
 \subsection{A box containing a minimizer}
 
-Each expert contributes the maximum of finitely many affine
-utilities. Thus the objective is piecewise affine. It is convex because on a segment its graph lies at or below the chord joining its endpoint
-values. It is coercive, meaning that $\Phi(y)\to\infty$ as
-$\|y\|_\infty\to\infty$,
-because for each coordinate the zero-threshold groups repeating
-each of its two signs have positive total weight. Their
-contributions grow in the corresponding opposite price
-directions. Thus the set of minimizers is a nonempty bounded
-polyhedron (an intersection of finitely many closed halfspaces).
-Choose an extreme minimizer $y^*$, one that lies in the interior
-of no segment joining two distinct minimizers. The point
-$(y^*,\Phi(y^*))$ is a vertex of the epigraph, the set of points
-$(y,z)$ with $z\geq\Phi(y)$. Indeed, any convex
-decomposition of that point in the epigraph would use minimizers
-at the same height.
+Choose one option per expert and take the weighted average of their
+affine utilities. Maximizing over all such choices gives $\Phi$,
+since each expert can choose its own maximizing option. Thus $\Phi$
+is a maximum of finitely many affine functions. In particular it is
+continuous and convex, and each set $\{y:\Phi(y)\leq c\}$ is an
+intersection of finitely many closed halfspaces.
 
-At this vertex, the equations of tied maximizing options
+If a coordinate grows in either direction, a positive-weight
+zero-threshold group that repeats the opposite sign has utility
+tending to infinity. Every other expert can abstain. Hence
+$\Phi(y)\to\infty$ as $\|y\|_\infty\to\infty$.
+The minimum is attained and the set of minimizers is bounded.
+Choose an extreme minimizer $y^*$, one that lies in the interior of
+no segment of minimizers. For example, among all minimizers, minimize
+the first coordinate, then the second, and so on. If the point selected
+lay inside such a segment, both endpoints would agree with it in every
+coordinate by these successive choices.
+
+At $y^*$, the equations of tied maximizing options
 have full rank in the price coordinates. A nonzero direction
 preserving all these ties would leave every maximum affine on a
-short line segment through the vertex, contradicting extremality.
+short line segment through $y^*$. Their weighted sum would be
+affine there and minimal at its midpoint, hence constant along the
+segment. This contradicts extremality.
 A tie between two bids has the form $y_i=\pm y_j+c$ with integer
 $c$ of absolute value at most $2R$. A tie with the outside
 option fixes a price to an integer, or to a signed history
@@ -45,8 +49,11 @@ price plus an integer of absolute value at most $2R$. This
 description holds for sample representatives, since they are
 integer points in the original group support.
 
-Along a spanning tree of the signed equations, each price is
-$\pm z+c'$ for a representative coordinate $z$, with
+Make a graph with one vertex per price coordinate and an edge for
+each equation involving two coordinates. In each connected component
+choose a root with price $z$ and follow a spanning tree. Substituting
+along its edges expresses each price as
+$\pm z+c'$, with
 $|c'|\leq2NR$. Full rank supplies an additional equation in
 each component. It either fixes a price by a tie with zero
 utility or fixes $2z$ to an integer of absolute value
@@ -74,9 +81,11 @@ ball of radius $NB_0$ centered at the origin. At a center
 inside the box use the subgradient central cut. A zero
 subgradient certifies optimality. At a center outside the box
 use a coordinate central cut that keeps the box. Retain the
-best center in the box found so far. If every such center
-has objective more than $\xi$ above the optimum, all cuts
-keep the ball of radius $\xi/2$ about the interior minimizer.
+best center in the box found so far. The ball of radius $\xi/2$
+about $y^*$ lies in the box, and the Lipschitz bound puts every
+point of that ball within $\xi/2$ of the optimal objective value.
+If every center tested in the box is more than $\xi$ above the
+minimum, every cut must retain that ball.
 
 For $N\geq2$, use the central-cut ellipsoid update
 \cite[Section~3.2]{groetschelLovaszSchrijver1988}. For center
@@ -93,8 +102,9 @@ zero, the new parallel radius is $N/(N+1)$ and the transverse
 radius is $N/\sqrt{N^2-1}$. A point with first coordinate
 $u\in[-1,0]$ in the unit ball has squared norm in the new
 ellipsoid at most $1+2(N+1)(u^2+u)/N^2\leq1$.
-The volume factor from the two radii is at most
-$\exp(-1/(2(N+1)))$.
+Volume scales by the product of the radii, one parallel and $N-1$
+transverse. By $\ln(1+x)\leq x$ for $x>-1$, the logarithm of this
+product is at most $-1/(N+1)+(N-1)/(2(N^2-1))=-1/(2(N+1))$.
 The rounded implementation below has volume factor at most
 $\exp(-1/(4(N+1)))$. Choose an integer $T$ strictly larger
 than $4N(N+1)\ln(2NB_0/\xi)$ by finding an upper bound on the
@@ -110,7 +120,10 @@ The ideal shapes satisfy
 \[
  (N/(N+1))^2 M\ \preceq\ M'\ \preceq\ (N^2/(N^2-1))M ,
 \]
-where $\preceq$ denotes positive semidefinite order. Round
+where $A\preceq B$ means $u^{\mathsf T}Au\leq u^{\mathsf T}Bu$
+in every direction $u$. In particular, a lower bound $\lambda I$
+on a shape matrix gives a lower bound $\sqrt{\lambda}$ on each
+semiaxis. Round
 the center to within Euclidean error $\epsilon_M\sqrt\lambda$.
 Round the entries of $M'$ symmetrically to error at most
 $\epsilon_M\lambda/N$, then enlarge the result by $1+4\epsilon_M$.
@@ -137,8 +150,11 @@ the square root changes its reciprocal by at most
 $2|\Delta_s|/s^2$. The resulting displacement in the center
 is at most $\epsilon_M s/2$. Round each center entry to
 error at most $\epsilon_M s/(4N)$ to meet the required
-Euclidean error. The cut geometry uses $O(T+L)$ bits of
-precision. Each scalar rounding takes $O(T+L)$ operations
+Euclidean error. The ideal center displacement is at most
+$\sqrt{U_M}$ because $\|Mg\|_2^2\leq U_M g^{\mathsf T}Mg$.
+Over $T$ steps the center coordinates thus have $O(T+L)$ integer
+bits, and the grids above use $O(T+L)$ fractional bits.
+Each scalar rounding takes $O(T+L)$ operations
 by bounded binary search, so the geometry uses
 $O(TN^2(T+L))=O(N^6L^2)$ operations. Cut normals are exact
 rationals of polynomial bit length from the market. The
@@ -156,19 +172,25 @@ For $0\leq u<1$ define
 \[
  y_i(u)=\tfrac12\bigl(\lfloor x_i+u\rfloor-\lfloor -x_i+u\rfloor\bigr).
 \]
-This map is odd in $x_i$, lies between its adjacent
-half-integers, and has expectation $x_i$ for uniform $u$.
+The formula changes sign when $x_i$ does. For $x_i$ an integer
+or half-integer it returns $x_i$ for every $u$. For fixed $u$ it
+is nondecreasing in $x_i$, so it keeps every coordinate between the
+two adjacent half-integers. For uniform $u$, the mean of
+$\lfloor a+u\rfloor$ is $a$: it rounds up on a fraction
+$a-\lfloor a\rfloor$ of the interval. Applying this identity to
+$a=x_i$ and $a=-x_i$ gives $\mathbb E[y_i(u)]=x_i$.
 For signed coordinates $a,b$, the two floor differences
 $\lfloor a+u\rfloor-\lfloor b+u\rfloor$ and
 $\lfloor-b+u\rfloor-\lfloor-a+u\rfloor$ both lie in
 $[\lfloor a-b\rfloor,\lceil a-b\rceil]$. Thus the difference
-of rounded signed prices lies in the same interval. A tie
-between bids compares such a difference to an integer, and a
-comparison with the outside option uses a half-integer
-threshold for one signed price. In either case a maximizing
-option at $x$ remains maximizing after rounding. Its affine
-utility therefore gives the value at every $y(u)$. Taking
-expectations gives $\mathbb E[\Phi(y(u))]=\Phi(x)$.
+of rounded signed prices lies in the same interval. If $a-b\leq c$
+for an integer $c$, then $\lceil a-b\rceil\leq c$, so the rounded
+prices still satisfy the comparison. Reversing $a,b$ proves the
+other direction, including equality. Comparisons with abstention
+likewise persist, since they bound one signed coordinate by a multiple
+of $1/2$. Consequently each option maximizing at $x$ still maximizes
+at every $y(u)$, even if an additional option ties. Its utility is
+affine, so averaging over $u$ gives $\mathbb E[\Phi(y(u))]=\Phi(x)$.
 Try one $u$ in every open interval between the $O(N)$
 breakpoints of the floors and choose the best resulting price.
 The resulting price $y$ is half-integral and satisfies
